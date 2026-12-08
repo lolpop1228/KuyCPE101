@@ -1,199 +1,599 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Daily Save & Spend Calculator</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PocketGoal — Smart Daily Budget & 10,000-Sim Forecast</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 30px auto; padding: 16px; background: #f3f4f6; color: #111827; }
-    .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 18px; }
-    h2, h3 { margin-top: 0; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; margin-bottom: 4px; color: #374151; }
-    input { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #d1d5db; border-radius: 6px; font-size: 15px; }
-    button { width: 100%; padding: 11px; margin-top: 14px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; background: #2563eb; color: white; }
-    button:hover { background: #1d4ed8; }
-    .stat-card { background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px 8px; border-radius: 8px; text-align: center; }
-    .stat-label { font-size: 11px; color: #6b7280; font-weight: 700; text-transform: uppercase; }
-    .num { font-size: 20px; font-weight: 800; margin-top: 4px; }
-    .blue { color: #2563eb; }
-    .green { color: #059669; }
-    .orange { color: #d97706; }
-    .purple { color: #7c3aed; }
-    .red { color: #dc2626; }
-    .progress-wrap { background: #e5e7eb; border-radius: 999px; height: 12px; overflow: hidden; margin: 14px 0 8px; }
-    .progress-bar { background: #059669; height: 100%; width: 0%; transition: width 0.3s; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; margin-bottom: 8px; }
-    .ON_TRACK { background: #dbeafe; color: #1e40af; }
-    .GOAL_REACHED { background: #dcfce7; color: #166534; }
-    .CANT_AFFORD, .OVERSPENT_TODAY { background: #fee2e2; color: #991b1b; }
-    .alert-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; display: none; }
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --blue: #2563eb;
+      --blue-bg: #eff6ff;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --purple: #7c3aed;
+      --purple-bg: #f5f3ff;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 4px 10px -6px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #e2e8f0 0%, #f8fafc 320px);
+      color: var(--text);
+      margin: 0;
+      padding: 28px 16px 60px;
+      min-height: 100vh;
+    }
+
+    .container { max-width: 720px; margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0d9488, #2563eb);
+      color: white;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .engine-pill {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(255,255,255,0.85);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .card {
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+      margin-bottom: 20px;
+    }
+
+    .goal-header { margin-bottom: 18px; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .status-pill::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .ON_TRACK { background: var(--blue-bg); color: var(--blue); }
+    .GOAL_REACHED { background: var(--green-bg); color: var(--green); }
+    .CANT_AFFORD, .OVERSPENT_TODAY { background: var(--red-bg); color: var(--red); }
+
+    .goal-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 8px 0 4px;
+    }
+    .goal-meta {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .progress-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .progress-balance { font-size: 18px; font-weight: 800; }
+    .progress-balance span { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .progress-pct { font-size: 14px; font-weight: 700; color: var(--green); }
+    .progress-track { background: #e2e8f0; height: 12px; border-radius: 999px; overflow: hidden; }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0d9488, #10b981);
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Forecast Panel */
+    .forecast-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .forecast-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .forecast-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #38bdf8;
+    }
+    .forecast-sub {
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+    .forecast-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .forecast-item {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .forecast-label {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+    .forecast-val {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .prob-high { color: #34d399; }
+    .prob-mid { color: #fbbf24; }
+    .prob-low { color: #f87171; }
+
+    .alert-banner {
+      background: var(--red-bg);
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+      display: none;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    @media (min-width: 600px) {
+      .metrics-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .metric {
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .metric.blue { background: var(--blue-bg); border-color: #dbeafe; }
+    .metric.green { background: var(--green-bg); border-color: #d1fae5; }
+    .metric.amber { background: var(--amber-bg); border-color: #fef3c7; }
+    .metric.purple { background: var(--purple-bg); border-color: #ede9fe; }
+    .metric.red { background: var(--red-bg); border-color: #fee2e2; }
+
+    .metric-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .metric-val {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 6px 0 4px;
+    }
+    .metric.blue .metric-val { color: var(--blue); }
+    .metric.green .metric-val { color: var(--green); }
+    .metric.amber .metric-val { color: var(--amber); }
+    .metric.purple .metric-val { color: var(--purple); }
+    .metric.red .metric-val { color: var(--red); }
+    .metric-sub { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+
+    .action-panel {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .action-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .quick-chips { display: flex; gap: 6px; }
+    .chip {
+      background: white;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip:hover { background: #f1f5f9; border-color: #cbd5e1; }
+
+    .input-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    input {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      background: white;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+
+    .btn {
+      padding: 11px 18px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      color: white;
+      background: var(--primary);
+    }
+    .btn:hover { background: var(--primary-hover); }
+
+    .btn-nextday {
+      width: 100%;
+      margin-top: 12px;
+      background: #1e293b;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-nextday:hover { background: #0f172a; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    @media (min-width: 560px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+    .full-span { grid-column: 1 / -1; }
   </style>
 </head>
 <body>
-
-  <!-- DASHBOARD -->
-  <div class="card" id="dashboard" style="display:none;">
-    <span class="badge" id="statusBadge">ON TRACK</span>
-    <h2 id="dashTitle">Goal</h2>
-
-    <div class="alert-box" id="cantAffordBox"></div>
-
-    <div class="grid-4">
-      <div class="stat-card">
-        <div class="stat-label">Need to Save / Day</div>
-        <div class="num blue" id="needSaveDisplay">฿0.00</div>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-icon">฿</div>
+        <span>PocketGoal</span>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">Can Spend / Day</div>
-        <div class="num green" id="canSpendDisplay">฿0.00</div>
-        <div style="font-size:11px; color:#059669; margin-top:2px;" id="rolloverDisplay"></div>
+      <div class="engine-pill">C Monte Carlo Engine</div>
+    </div>
+
+    <!-- ACTIVE DASHBOARD -->
+    <div class="card" id="dashboard" style="display:none;">
+      <div class="goal-header">
+        <span class="status-pill" id="statusBadge">ON TRACK</span>
+        <h1 class="goal-title" id="dashTitle">Goal Item</h1>
+        <div class="goal-meta" id="goalMeta"></div>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">Spent Today</div>
-        <div class="num orange" id="spentTodayDisplay">฿0.00</div>
-        <div style="font-size:11px; color:#6b7280; margin-top:2px;" id="leftTodayDisplay">Left today: ฿0.00</div>
+
+      <div class="alert-banner" id="cantAffordBox"></div>
+
+      <!-- Progress Bar -->
+      <div class="progress-box">
+        <div class="progress-top">
+          <div class="progress-balance" id="balanceHeadline">฿0 <span>/ ฿0</span></div>
+          <div class="progress-pct" id="pctHeadline">0%</div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressBar"></div>
+        </div>
       </div>
-      <div class="stat-card">
-        <div class="stat-label" id="pastSavedLabel">Saved (0 Days)</div>
-        <div class="num purple" id="pastSavedDisplay">฿0.00</div>
-        <div style="font-size:11px; color:#6b7280; margin-top:2px;">From past days</div>
+
+      <!-- 10,000-SIMULATION FORECAST PANEL -->
+      <div class="forecast-card">
+        <div class="forecast-header">
+          <span class="forecast-title">Forecast • 10,000 Simulated Futures</span>
+          <span class="forecast-sub">Based on your real daily spending</span>
+        </div>
+        <div class="forecast-grid">
+          <div class="forecast-item">
+            <div class="forecast-label">Chance of Making Deadline</div>
+            <div class="forecast-val prob-high" id="forecastProb">0.0%</div>
+          </div>
+          <div class="forecast-item">
+            <div class="forecast-label">Almost Certainly By (95%)</div>
+            <div class="forecast-val" id="forecastDate" style="font-size:19px; padding-top:3px;">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Core Daily & Cumulative Metrics -->
+      <div class="metrics-grid">
+        <div class="metric blue">
+          <div class="metric-label">Need to Save / Day</div>
+          <div class="metric-val" id="needSaveDisplay">฿0.00</div>
+          <div class="metric-sub">Minimum target</div>
+        </div>
+
+        <div class="metric green" id="canSpendCard">
+          <div class="metric-label">Can Spend / Day</div>
+          <div class="metric-val" id="canSpendDisplay">฿0.00</div>
+          <div class="metric-sub" id="rolloverDisplay">Daily allowance</div>
+        </div>
+
+        <div class="metric amber">
+          <div class="metric-label">Spent Today</div>
+          <div class="metric-val" id="spentTodayDisplay">฿0.00</div>
+          <div class="metric-sub" id="leftTodayDisplay">Left today: ฿0.00</div>
+        </div>
+
+        <div class="metric purple" id="pastSavedCard">
+          <div class="metric-label" id="pastSavedLabel">Past Days Saved</div>
+          <div class="metric-val" id="pastSavedDisplay">฿0.00</div>
+          <div class="metric-sub">Cumulative surplus</div>
+        </div>
+      </div>
+
+      <!-- Expense Logger & Next Day Simulator -->
+      <div class="action-panel">
+        <div class="action-title">
+          <span>Log Today's Expense (฿)</span>
+          <div class="quick-chips">
+            <button type="button" class="chip" onclick="quickSpend(50)">+฿50</button>
+            <button type="button" class="chip" onclick="quickSpend(100)">+฿100</button>
+            <button type="button" class="chip" onclick="quickSpend(250)">+฿250</button>
+          </div>
+        </div>
+        <div class="input-row">
+          <input type="number" id="spendInput" placeholder="Enter amount spent today..." step="0.01" />
+          <button type="button" class="btn" onclick="logSpend()">Add Expense</button>
+        </div>
+
+        <button type="button" class="btn btn-nextday" onclick="startNewDay()">
+          <span>Next Day → Save History & Update Forecast</span>
+        </button>
       </div>
     </div>
 
-    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
-    <div style="font-size:13px; color:#374151;" id="subStats"></div>
+    <!-- SETUP CARD -->
+    <div class="card">
+      <h3 style="margin:0 0 4px; font-size:18px;">Create or Update Your Goal</h3>
+      <p style="margin:0; font-size:13px; color:var(--muted);">
+        Enter your numbers below—C will calculate your daily limits and simulate 10,000 futures.
+      </p>
 
-    <hr style="border:none; border-top:1px solid #e5e7eb; margin:16px 0;">
+      <div class="form-grid">
+        <div class="field full-span">
+          <label>What do you want to buy?</label>
+          <input type="text" id="item" placeholder="e.g. Sony WH-1000XM5 Headphones" />
+        </div>
 
-    <label style="margin-top:0;">Log Something You Spent Today (฿)</label>
-    <div class="grid-2">
-      <input type="number" id="spendInput" placeholder="e.g. 120" step="0.01" />
-      <button style="margin-top:0; background:#059669;" onclick="logSpend()">Add Today's Expense</button>
+        <div class="field">
+          <label>1. Monthly Income (฿)</label>
+          <input type="number" id="income" placeholder="e.g. 15000" step="0.01" />
+        </div>
+
+        <div class="field">
+          <label>2. Current Balance (฿)</label>
+          <input type="number" id="balance" placeholder="e.g. 3000" step="0.01" />
+        </div>
+
+        <div class="field">
+          <label>3. Item Goal Price (฿)</label>
+          <input type="number" id="price" placeholder="e.g. 8900" step="0.01" />
+        </div>
+
+        <div class="field">
+          <label>Target Date</label>
+          <input type="date" id="deadline" />
+        </div>
+
+        <div class="field full-span">
+          <button type="button" class="btn" style="width:100%; padding:13px; font-size:15px;" onclick="saveSetup()">
+            Calculate & Run 10,000 Simulations
+          </button>
+        </div>
+      </div>
     </div>
-    <button style="margin-top:10px; background:#4b5563;" onclick="startNewDay()">Next Day (Save Today's Surplus & Roll Over)</button>
-  </div>
-
-  <!-- SETUP -->
-  <div class="card">
-    <h3>Goal Calculator Setup</h3>
-
-    <label>Goal Item Name</label>
-    <input type="text" id="item" placeholder="e.g. iPhone 16 Pro" />
-
-    <div class="grid-2">
-      <div>
-        <label>1. Monthly Income (฿)</label>
-        <input type="number" id="income" placeholder="e.g. 3000" step="0.01" />
-      </div>
-      <div>
-        <label>2. Current Balance (฿)</label>
-        <input type="number" id="balance" placeholder="e.g. 500" step="0.01" />
-      </div>
-      <div>
-        <label>3. Item Goal Price (฿)</label>
-        <input type="number" id="price" placeholder="e.g. 40000" step="0.01" />
-      </div>
-      <div>
-        <label>Target Date</label>
-        <input type="date" id="deadline" />
-      </div>
-    </div>
-
-    <button onclick="saveSetup()">Calculate</button>
   </div>
 
   <script>
     const statusLabels = {
       ON_TRACK: "ON TRACK",
-      GOAL_REACHED: "GOAL REACHED — Ready to buy!",
-      CANT_AFFORD: "CAN'T GET THIS THING — Income too low for this deadline!",
-      OVERSPENT_TODAY: "OVERSPENT TODAY — Exceeded today's spending limit!"
+      GOAL_REACHED: "GOAL REACHED — READY TO BUY!",
+      CANT_AFFORD: "CAN'T GET THIS THING",
+      OVERSPENT_TODAY: "OVERSPENT TODAY"
     };
+
+    function formatBaht(num) {
+      return '฿' + parseFloat(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
 
     async function loadPlan() {
       const res = await fetch('/plan');
       const text = (await res.text()).trim();
       if (!text) return;
 
-      const [item, income, balance, price, deadline, daysLeft, needSave, canSpend, spentToday, leftToday, rollover, pastSaved, daysPassed, minDays, status] = text.split('|');
-      document.getElementById('dashboard').style.display = 'block';
-      document.getElementById('dashTitle').textContent = `${item} (Target: ${deadline})`;
+      const [item, income, balance, price, deadline, daysLeft, needSave, canSpend, spentToday, leftToday, rollover, pastSaved, daysPassed, minDays, status, prob, p95Date] = text.split('|');
 
-      document.getElementById('needSaveDisplay').textContent = `฿${needSave}`;
+      document.getElementById('dashboard').style.display = 'block';
+      document.getElementById('dashTitle').textContent = item;
+      document.getElementById('goalMeta').innerHTML =
+        `<span>Target: <strong>${deadline}</strong></span> • ` +
+        `<span><strong>${daysLeft}</strong> days left</span> • ` +
+        `<span>Income: <strong>${formatBaht(income)}/mo</strong></span>`;
+
+      const badge = document.getElementById('statusBadge');
+      badge.className = `status-pill ${status}`;
+      badge.textContent = statusLabels[status] || status;
+
+      const balNum = parseFloat(balance);
+      const priceNum = parseFloat(price);
+      const pct = priceNum > 0 ? Math.min(100, (balNum / priceNum) * 100) : 0;
+      document.getElementById('balanceHeadline').innerHTML = `${formatBaht(balNum)} <span>/ ${formatBaht(priceNum)}</span>`;
+      document.getElementById('pctHeadline').textContent = `${pct.toFixed(1)}%`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+
+      // Forecast Update
+      const probNum = parseFloat(prob);
+      const probEl = document.getElementById('forecastProb');
+      probEl.textContent = `${probNum.toFixed(1)}%`;
+      probEl.className = 'forecast-val ' + (probNum >= 75 ? 'prob-high' : (probNum >= 35 ? 'prob-mid' : 'prob-low'));
+      document.getElementById('forecastDate').textContent = p95Date || '—';
+
+      document.getElementById('needSaveDisplay').textContent = formatBaht(needSave);
 
       const spendNum = parseFloat(canSpend);
+      const spendCard = document.getElementById('canSpendCard');
       const spendEl = document.getElementById('canSpendDisplay');
       const rollEl = document.getElementById('rolloverDisplay');
       const alertBox = document.getElementById('cantAffordBox');
 
       if (spendNum < 0 || status === 'CANT_AFFORD') {
-        spendEl.textContent = `฿0.00`;
-        spendEl.className = 'num red';
-        rollEl.textContent = `Short by ฿${Math.abs(spendNum).toFixed(2)}/day`;
+        spendCard.className = 'metric red';
+        spendEl.textContent = '฿0.00';
+        rollEl.textContent = `Short ${formatBaht(Math.abs(spendNum))}/day`;
         rollEl.style.color = '#dc2626';
 
         alertBox.style.display = 'block';
         const minDaysNum = parseInt(minDays);
         if (minDaysNum < 0) {
-          alertBox.innerHTML = `<strong>You can't get ${item} right now.</strong> Your monthly income is ฿0, so you can't save toward the remaining amount.`;
+          alertBox.innerHTML = `<strong>You can't get ${item} right now.</strong> Your monthly income is ฿0, so you can't save toward the remaining balance.`;
         } else {
-          alertBox.innerHTML = `<strong>You can't get ${item} in ${daysLeft} days.</strong> Even if you spend ฿0/day, your income only covers ฿${(parseFloat(income)/30).toFixed(2)}/day (you need ฿${needSave}/day). You need at least <strong>${minDaysNum} days</strong> with zero spending.`;
+          alertBox.innerHTML = `<strong>You can't get ${item} in ${daysLeft} days.</strong> Even with ฿0 daily spending, your income only provides ${formatBaht(parseFloat(income)/30)}/day (you need ${formatBaht(needSave)}/day). You need at least <strong>${minDaysNum} days</strong> with zero spending.`;
         }
       } else {
         alertBox.style.display = 'none';
-        spendEl.textContent = `฿${canSpend}`;
-        spendEl.className = 'num green';
+        spendCard.className = 'metric green';
+        spendEl.textContent = formatBaht(canSpend);
 
         const rollNum = parseFloat(rollover);
         if (rollNum > 0) {
-          rollEl.textContent = `+฿${rollover} rolled over!`;
+          rollEl.textContent = `+${formatBaht(rollNum)} rolled over`;
           rollEl.style.color = '#059669';
         } else if (rollNum < 0) {
-          rollEl.textContent = `-฿${Math.abs(rollNum).toFixed(2)} penalty`;
+          rollEl.textContent = `-${formatBaht(Math.abs(rollNum))} penalty`;
           rollEl.style.color = '#dc2626';
         } else {
-          rollEl.textContent = '';
+          rollEl.textContent = 'Base daily limit';
+          rollEl.style.color = '#64748b';
         }
       }
 
-      document.getElementById('spentTodayDisplay').textContent = `฿${spentToday}`;
+      document.getElementById('spentTodayDisplay').textContent = formatBaht(spentToday);
       const leftEl = document.getElementById('leftTodayDisplay');
-      leftEl.textContent = `Left today: ฿${leftToday}`;
-      leftEl.style.color = parseFloat(leftToday) < 0 ? '#dc2626' : '#6b7280';
+      const leftNum = parseFloat(leftToday);
+      leftEl.textContent = leftNum >= 0 ? `Left today: ${formatBaht(leftNum)}` : `Over by ${formatBaht(Math.abs(leftNum))}`;
+      leftEl.style.color = leftNum < 0 ? '#dc2626' : '#64748b';
 
       document.getElementById('pastSavedLabel').textContent = `Saved (${daysPassed} Day${daysPassed === '1' ? '' : 's'})`;
+      const pastCard = document.getElementById('pastSavedCard');
       const pastEl = document.getElementById('pastSavedDisplay');
-      pastEl.textContent = `฿${pastSaved}`;
-      pastEl.className = parseFloat(pastSaved) < 0 ? 'num red' : 'num purple';
-
-      const pct = Math.min(100, (parseFloat(balance) / parseFloat(price)) * 100);
-      document.getElementById('progressBar').style.width = `${pct}%`;
-
-      const badge = document.getElementById('statusBadge');
-      badge.className = `badge ${status}`;
-      badge.textContent = statusLabels[status] || status;
-
-      document.getElementById('subStats').innerHTML =
-        `Current Balance: <strong>฿${balance}</strong> / <strong>฿${price}</strong> (${pct.toFixed(0)}%) • ` +
-        `Days Left: <strong>${daysLeft}</strong> • Monthly Income: <strong>฿${income}</strong>`;
+      const pastNum = parseFloat(pastSaved);
+      pastEl.textContent = formatBaht(pastNum);
+      pastCard.className = pastNum < 0 ? 'metric red' : 'metric purple';
     }
 
     async function saveSetup() {
-      const item = document.getElementById('item').value.trim();
+      const item = document.getElementById('item').value.trim().replace(/\|/g, ' ');
       const income = document.getElementById('income').value;
       const balance = document.getElementById('balance').value;
       const price = document.getElementById('price').value;
       const deadline = document.getElementById('deadline').value;
 
       if (!item || !income || !balance || !price || !deadline) {
-        alert("Please fill out all fields.");
+        alert("Please fill out all required fields.");
         return;
       }
 
       const payload = `${item}|${income}|${balance}|${price}|${deadline}`;
       await fetch('/setup', { method: 'POST', body: payload });
       loadPlan();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     async function logSpend() {
@@ -201,6 +601,11 @@
       if (!val) return;
       await fetch('/spend', { method: 'POST', body: val });
       document.getElementById('spendInput').value = '';
+      loadPlan();
+    }
+
+    async function quickSpend(amount) {
+      await fetch('/spend', { method: 'POST', body: String(amount) });
       loadPlan();
     }
 
