@@ -10,144 +10,31 @@
 
 #define PORT 8080
 #define BUFFER_SIZE 16384
-#define SIM_TRIALS 10000
-#define MAX_HISTORY 365
 
-int days_until(const char *target_date) {
+int count_days_between(time_t start_sec, const char *target_date) {
     int y, m, d;
-    if (sscanf(target_date, "%d-%d-%d", &y, &m, &d) != 3) return 30;
-
-    time_t now = time(NULL);
-    struct tm *today = localtime(&now);
-    today->tm_hour = 0; today->tm_min = 0; today->tm_sec = 0;
-    time_t start_sec = mktime(today);
+    if (sscanf(target_date, "%d-%d-%d", &y, &m, &d) != 3) {
+        return 7;
+    }
 
     struct tm target = {0};
     target.tm_year = y - 1900;
     target.tm_mon = m - 1;
     target.tm_mday = d;
+    target.tm_hour = 12;
     time_t end_sec = mktime(&target);
 
     double diff = difftime(end_sec, start_sec) / (60 * 60 * 24);
-    int days = (int)(diff + 0.5);
-    return (days < 1) ? 1 : days;
-}
-
-// Convert "days from today" into a YYYY-MM-DD calendar string
-void date_after_days(int add_days, char *out_buf, size_t buf_size) {
-    time_t now = time(NULL);
-    struct tm *t = localtime(&now);
-    t->tm_hour = 12; t->tm_min = 0; t->tm_sec = 0;
-    t->tm_mday += add_days;
-    mktime(t);
-    strftime(out_buf, buf_size, "%b %d, %Y", t);
-}
-
-int cmp_int(const void *a, const void *b) {
-    return (*(int*)a - *(int*)b);
-}
-
-void append_spend_history(double spent) {
-    FILE *f = fopen("spend_history.txt", "a");
-    if (f) {
-        fprintf(f, "%.2f\n", spent);
-        fclose(f);
-    }
-}
-
-void clear_spend_history() {
-    FILE *f = fopen("spend_history.txt", "w");
-    if (f) fclose(f);
-}
-
-int load_spend_history(double *arr, int max_count) {
-    FILE *f = fopen("spend_history.txt", "r");
-    if (!f) return 0;
-    int count = 0;
-    while (count < max_count && fscanf(f, "%lf", &arr[count]) == 1) {
-        count++;
-    }
-    fclose(f);
-    return count;
-}
-
-// Run 10,000 Monte Carlo simulations based on real spending history
-void run_forecast(double current_balance, double goal_price, double daily_income,
-                  int days_left, double spent_today,
-                  double *out_prob_pct, char *out_p95_date, size_t date_buf_size) {
-    if (current_balance >= goal_price) {
-        *out_prob_pct = 100.0;
-        snprintf(out_p95_date, date_buf_size, "Already Reached!");
-        return;
-    }
-
-    double history[MAX_HISTORY];
-    int hist_count = load_spend_history(history, MAX_HISTORY);
-
-    // If no completed days yet, bootstrap from today's spend (or 50% of daily income)
-    if (hist_count == 0) {
-        history[0] = (spent_today > 0.0) ? spent_today : (daily_income * 0.5);
-        hist_count = 1;
-    }
-
-    int *finish_days = (int*)malloc(sizeof(int) * SIM_TRIALS);
-    int hit_deadline_count = 0;
-    int never_finished_count = 0;
-    const int MAX_SIM_DAYS = 1825; // 5-year cap for unreachable goals
-
-    for (int i = 0; i < SIM_TRIALS; i++) {
-        double sim_bal = current_balance;
-        int day = 0;
-
-        // Account for remainder of today if user already logged spending today
-        if (spent_today > 0.0) {
-            day = 1;
-            // Balance already had spent_today subtracted; check if reached
-            if (sim_bal >= goal_price) {
-                finish_days[i] = 0;
-                hit_deadline_count++;
-                continue;
-            }
-        }
-
-        while (sim_bal < goal_price && day < MAX_SIM_DAYS) {
-            day++;
-            // Pick a random past day's spend + small natural variance (-10% to +10%)
-            double sample = history[rand() % hist_count];
-            double jitter = 0.90 + ((double)rand() / RAND_MAX) * 0.20;
-            double sim_spend = sample * jitter;
-
-            sim_bal += (daily_income - sim_spend);
-        }
-
-        finish_days[i] = day;
-        if (day <= days_left) {
-            hit_deadline_count++;
-        }
-        if (day >= MAX_SIM_DAYS) {
-            never_finished_count++;
-        }
-    }
-
-    *out_prob_pct = ((double)hit_deadline_count / (double)SIM_TRIALS) * 100.0;
-
-    qsort(finish_days, SIM_TRIALS, sizeof(int), cmp_int);
-    int p95_days = finish_days[(int)(SIM_TRIALS * 0.95)];
-
-    if (never_finished_count > SIM_TRIALS * 0.10 || p95_days >= MAX_SIM_DAYS) {
-        snprintf(out_p95_date, date_buf_size, "Unlikely (Spending >= Income)");
-    } else {
-        date_after_days(p95_days, out_p95_date, date_buf_size);
-    }
-
-    free(finish_days);
+    int total_days = (int)(diff + 0.5);
+    if (total_days < 1) total_days = 1;
+    return total_days;
 }
 
 void send_response(SOCKET client_socket, const char *content_type, const char *body) {
     char header[512];
     snprintf(header, sizeof(header),
              "HTTP/1.1 200 OK\r\n"
-             "Content-Type: %s\r\n"
+             "Content-Type: %s; charset=UTF-8\r\n"
              "Content-Length: %zu\r\n"
              "Cache-Control: no-store\r\n"
              "Connection: close\r\n\r\n",
@@ -200,57 +87,59 @@ int receive_full_request(SOCKET client_socket, char *buffer, int max_size) {
     return total;
 }
 
-void save_plan(const char *item, double monthly_income, double current_balance,
-               double goal_price, const char *deadline, int days_left,
-               double spent_today, double rollover_bonus,
-               double total_saved_past, int days_passed) {
-    if (days_left < 1) days_left = 1;
+void save_plan(const char *item, double current_balance, double goal_price,
+               double save_pct, const char *deadline, int days_left,
+               double spent_today, double goal_saved_so_far, int days_passed) {
+    if (days_left < 0) days_left = 0;
+    if (save_pct < 0.0) save_pct = 0.0;
+    if (save_pct > 100.0) save_pct = 100.0;
+    double spend_pct = 100.0 - save_pct;
 
-    double amount_needed = goal_price - current_balance;
-    if (amount_needed < 0.0) amount_needed = 0.0;
-    double need_to_save_daily = amount_needed / (double)days_left;
+    // 100% Daily Pool = Current Balance divided across remaining days
+    double daily_total_100 = (days_left > 0) ? (current_balance / (double)days_left) : current_balance;
 
-    double daily_income = monthly_income / 30.0;
-    double base_can_spend = daily_income - need_to_save_daily;
-    double can_spend_today = base_can_spend + rollover_bonus;
-    double remaining_today = can_spend_today - spent_today;
+    // Split 100% into Save% and Spend%
+    double daily_save_target = daily_total_100 * (save_pct / 100.0);
+    double daily_spend_limit = daily_total_100 * (spend_pct / 100.0);
 
-    int min_realistic_days = -1;
-    if (amount_needed == 0.0) {
-        min_realistic_days = 0;
-    } else if (daily_income > 0.0) {
-        min_realistic_days = (int)ceil(amount_needed / daily_income);
-    }
+    // Remaining spend allowance today
+    double left_to_spend_today = daily_spend_limit - spent_today;
 
-    // Run 10,000 simulated futures
-    double deadline_prob = 0.0;
-    char almost_certain_date[64];
-    run_forecast(current_balance, goal_price, daily_income, days_left, spent_today,
-                 &deadline_prob, almost_certain_date, sizeof(almost_certain_date));
+    // Projected total saved by deadline = already locked savings + future daily_save_target * days_left
+    double projected_goal_fund = goal_saved_so_far + (daily_save_target * (double)days_left);
+
+    // Minimum Save% required from current_balance to hit remaining goal gap
+    double remaining_goal_needed = goal_price - goal_saved_so_far;
+    if (remaining_goal_needed < 0.0) remaining_goal_needed = 0.0;
+    double required_save_pct = (current_balance > 0.0)
+        ? ((remaining_goal_needed / current_balance) * 100.0)
+        : 999.0;
 
     const char *status = "ON_TRACK";
-    if (current_balance >= goal_price) {
-        status = "GOAL_REACHED";
-    } else if (can_spend_today < 0.0 || (monthly_income <= 0.0 && current_balance < goal_price)) {
+    if (days_left == 0) {
+        status = (goal_saved_so_far + current_balance + 0.005 >= goal_price) ? "GOAL_REACHED" : "CANT_AFFORD";
+    } else if (current_balance + goal_saved_so_far + 0.005 < goal_price) {
         status = "CANT_AFFORD";
-    } else if (spent_today > can_spend_today) {
+    } else if (projected_goal_fund + 0.005 < goal_price) {
+        status = "SPLIT_TOO_LOW";
+    } else if (spent_today > daily_spend_limit + 0.005) {
         status = "OVERSPENT_TODAY";
     }
 
     FILE *f = fopen("plan.txt", "w");
     if (f) {
-        // 17 fields: ...|status|deadline_prob|almost_certain_date
-        fprintf(f, "%s|%.2f|%.2f|%.2f|%s|%d|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%d|%d|%s|%.1f|%s\n",
-                item, monthly_income, current_balance, goal_price, deadline,
-                days_left, need_to_save_daily, can_spend_today, spent_today,
-                remaining_today, rollover_bonus, total_saved_past, days_passed,
-                min_realistic_days, status, deadline_prob, almost_certain_date);
+        // 16 fields:
+        // 1:item|2:balance|3:price|4:save_pct|5:spend_pct|6:deadline|7:days_left|8:daily_100|9:daily_save|10:daily_spend|11:spent_today|12:left_today|13:goal_saved|14:days_passed|15:req_save_pct|16:status
+        fprintf(f, "%s|%.2f|%.2f|%.1f|%.1f|%s|%d|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%d|%.1f|%s\n",
+                item, current_balance, goal_price, save_pct, spend_pct, deadline,
+                days_left, daily_total_100, daily_save_target, daily_spend_limit,
+                spent_today, left_to_spend_today, goal_saved_so_far, days_passed,
+                required_save_pct, status);
         fclose(f);
     }
 }
 
 int main() {
-    srand((unsigned int)time(NULL));
     WSADATA wsa;
     SOCKET server_fd, client_socket;
     struct sockaddr_in address;
@@ -270,7 +159,7 @@ int main() {
     }
 
     listen(server_fd, 5);
-    printf("PocketGoal + 10,000-Sim Forecast Server running at http://localhost:%d\n", PORT);
+    printf("PocketGoal (Daily 100%% Save/Spend Split) running at http://localhost:%d\n", PORT);
 
     while (1) {
         client_socket = accept(server_fd, (struct sockaddr *)&address, &addrlen);
@@ -294,12 +183,16 @@ int main() {
             if (body) {
                 body += 4;
                 char item[128], deadline[32];
-                double income, balance, price;
+                double balance, price, save_pct;
                 if (sscanf(body, "%127[^|]|%lf|%lf|%lf|%31s",
-                           item, &income, &balance, &price, deadline) == 5) {
-                    clear_spend_history();
-                    int days_left = days_until(deadline);
-                    save_plan(item, income, balance, price, deadline, days_left, 0.0, 0.0, 0.0, 0);
+                           item, &balance, &price, &save_pct, deadline) == 5) {
+                    time_t now = time(NULL);
+                    struct tm *t = localtime(&now);
+                    t->tm_hour = 12;
+                    time_t start_sec = mktime(t);
+
+                    int days_left = count_days_between(start_sec, deadline);
+                    save_plan(item, balance, price, save_pct, deadline, days_left, 0.0, 0.0, 0);
                 }
             }
             send_response(client_socket, "text/plain", "OK");
@@ -312,19 +205,18 @@ int main() {
                 sscanf(body, "%lf", &amount);
 
                 char *existing = read_file("plan.txt");
-                char item[128], deadline[32], status[64], p95_date[64];
-                int days_left, days_passed, min_days;
-                double income, balance, price, need_save, can_spend, spent_today, rem_today, rollover, total_saved_past, prob;
+                char item[128], deadline[32], status[64];
+                int days_left, days_passed;
+                double balance, price, save_pct, spend_pct, daily_100, daily_save, daily_spend, spent_today, left_today, goal_saved, req_save_pct;
 
-                if (sscanf(existing, "%127[^|]|%lf|%lf|%lf|%31[^|]|%d|%lf|%lf|%lf|%lf|%lf|%lf|%d|%d|%63[^|]|%lf|%63[^\n]",
-                           item, &income, &balance, &price, deadline,
-                           &days_left, &need_save, &can_spend, &spent_today,
-                           &rem_today, &rollover, &total_saved_past, &days_passed, &min_days,
-                           status, &prob, p95_date) == 17) {
-                    balance -= amount;
-                    if (balance < 0.0) balance = 0.0;
+                if (sscanf(existing, "%127[^|]|%lf|%lf|%lf|%lf|%31[^|]|%d|%lf|%lf|%lf|%lf|%lf|%lf|%d|%lf|%63[^\n]",
+                           item, &balance, &price, &save_pct, &spend_pct, deadline,
+                           &days_left, &daily_100, &daily_save, &daily_spend,
+                           &spent_today, &left_today, &goal_saved, &days_passed,
+                           &req_save_pct, status) == 16) {
+                    // Spending today reduces today's remaining spendable balance
                     spent_today += amount;
-                    save_plan(item, income, balance, price, deadline, days_left, spent_today, rollover, total_saved_past, days_passed);
+                    save_plan(item, balance, price, save_pct, deadline, days_left, spent_today, goal_saved, days_passed);
                 }
                 free(existing);
             }
@@ -332,28 +224,27 @@ int main() {
         }
         else if (strncmp(buffer, "POST /newday ", 13) == 0) {
             char *existing = read_file("plan.txt");
-            char item[128], deadline[32], status[64], p95_date[64];
-            int days_left, days_passed, min_days;
-            double income, balance, price, need_save, can_spend, spent_today, rem_today, rollover, total_saved_past, prob;
+            char item[128], deadline[32], status[64];
+            int days_left, days_passed;
+            double balance, price, save_pct, spend_pct, daily_100, daily_save, daily_spend, spent_today, left_today, goal_saved, req_save_pct;
 
-            if (sscanf(existing, "%127[^|]|%lf|%lf|%lf|%31[^|]|%d|%lf|%lf|%lf|%lf|%lf|%lf|%d|%d|%63[^|]|%lf|%63[^\n]",
-                       item, &income, &balance, &price, deadline,
-                       &days_left, &need_save, &can_spend, &spent_today,
-                       &rem_today, &rollover, &total_saved_past, &days_passed, &min_days,
-                       status, &prob, p95_date) == 17) {
-                // Record today's real spending into history for Monte Carlo simulation
-                append_spend_history(spent_today);
+            if (sscanf(existing, "%127[^|]|%lf|%lf|%lf|%lf|%31[^|]|%d|%lf|%lf|%lf|%lf|%lf|%lf|%d|%lf|%63[^\n]",
+                       item, &balance, &price, &save_pct, &spend_pct, deadline,
+                       &days_left, &daily_100, &daily_save, &daily_spend,
+                       &spent_today, &left_today, &goal_saved, &days_passed,
+                       &req_save_pct, status) == 16) {
+                if (days_left > 0) {
+                    // Lock today's actual unspent portion of the daily budget into Goal Saved!
+                    // (If you spent less than daily_spend, the extra also goes to savings; if you overspent, savings shrinks)
+                    double saved_today = daily_100 - spent_today;
+                    goal_saved += saved_today;
+                    balance -= daily_100;
+                    if (balance < 0.0) balance = 0.0;
 
-                double daily_income = income / 30.0;
-                double saved_that_day = daily_income - spent_today;
-                total_saved_past += saved_that_day;
-                days_passed += 1;
-
-                double unspent_today = can_spend - spent_today;
-                if (days_left > 1) days_left -= 1;
-                balance += daily_income;
-
-                save_plan(item, income, balance, price, deadline, days_left, 0.0, unspent_today, total_saved_past, days_passed);
+                    days_passed += 1;
+                    days_left -= 1;
+                    save_plan(item, balance, price, save_pct, deadline, days_left, 0.0, goal_saved, days_passed);
+                }
             }
             free(existing);
             send_response(client_socket, "text/plain", "OK");

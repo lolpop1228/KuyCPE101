@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PocketGoal — Smart Daily Budget & 10,000-Sim Forecast</title>
+  <title>PocketGoal — Daily 60/40 Spend & Save Split</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -38,7 +38,7 @@
       min-height: 100vh;
     }
 
-    .container { max-width: 720px; margin: 0 auto; }
+    .container { max-width: 740px; margin: 0 auto; }
 
     .topbar {
       display: flex;
@@ -83,6 +83,79 @@
       border: 1px solid rgba(226, 232, 240, 0.8);
       margin-bottom: 20px;
     }
+    .card.impossible-mode {
+      border: 2px solid #ef4444;
+      box-shadow: 0 12px 28px -6px rgba(220, 38, 38, 0.16);
+    }
+
+    .alert-hero {
+      background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);
+      color: white;
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .alert-hero.warn-split {
+      background: linear-gradient(135deg, #b45309 0%, #d97706 100%);
+    }
+    .alert-hero-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .alert-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.2);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .alert-hero p {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: rgba(255,255,255,0.92);
+    }
+    .alert-hero strong { color: #ffffff; }
+    .btn-fix-split {
+      margin-top: 12px;
+      background: #ffffff;
+      color: #92400e;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .btn-fix-split:hover { background: #fffbeb; }
+
+    .ready-hero {
+      background: linear-gradient(135deg, #065f46 0%, #059669 100%);
+      color: white;
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .ready-hero-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .ready-hero p {
+      margin: 0;
+      font-size: 13px;
+      color: #d1fae5;
+    }
 
     .goal-header { margin-bottom: 18px; }
     .status-pill {
@@ -103,6 +176,7 @@
       background: currentColor;
     }
     .ON_TRACK { background: var(--blue-bg); color: var(--blue); }
+    .SPLIT_TOO_LOW { background: var(--amber-bg); color: var(--amber); }
     .GOAL_REACHED { background: var(--green-bg); color: var(--green); }
     .CANT_AFFORD, .OVERSPENT_TODAY { background: var(--red-bg); color: var(--red); }
 
@@ -121,102 +195,59 @@
       flex-wrap: wrap;
     }
 
-    .progress-box {
+    /* Deadline Timeline Progress Bar */
+    .timeline-box {
       background: #f8fafc;
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px;
       margin-bottom: 18px;
     }
-    .progress-top {
+    .timeline-top {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
     }
-    .progress-balance { font-size: 18px; font-weight: 800; }
-    .progress-balance span { font-size: 13px; font-weight: 500; color: var(--muted); }
-    .progress-pct { font-size: 14px; font-weight: 700; color: var(--green); }
-    .progress-track { background: #e2e8f0; height: 12px; border-radius: 999px; overflow: hidden; }
-    .progress-fill {
+    .timeline-headline { font-size: 16px; font-weight: 800; }
+    .timeline-headline span { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .timeline-pct { font-size: 14px; font-weight: 800; color: var(--primary); }
+    .timeline-track {
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e2e8f0;
+    }
+    .timeline-fill {
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #0d9488, #10b981);
+      background: linear-gradient(90deg, #0d9488, #2563eb);
       transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
     }
-
-    /* Forecast Panel */
-    .forecast-card {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-      color: #f8fafc;
-      border-radius: 16px;
-      padding: 18px 20px;
-      margin-bottom: 18px;
+    .timeline-fill.done {
+      background: linear-gradient(90deg, #059669, #10b981);
     }
-    .forecast-header {
+    .timeline-legend {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-      gap: 8px;
+      margin-top: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
       flex-wrap: wrap;
-    }
-    .forecast-title {
-      font-size: 13px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #38bdf8;
-    }
-    .forecast-sub {
-      font-size: 11.5px;
-      color: #94a3b8;
-    }
-    .forecast-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-    }
-    .forecast-item {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 12px;
-      padding: 12px 14px;
-    }
-    .forecast-label {
-      font-size: 11.5px;
-      color: #cbd5e1;
-      margin-bottom: 4px;
-    }
-    .forecast-val {
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-    .prob-high { color: #34d399; }
-    .prob-mid { color: #fbbf24; }
-    .prob-low { color: #f87171; }
-
-    .alert-banner {
-      background: var(--red-bg);
-      border: 1px solid #fecaca;
-      color: #991b1b;
-      padding: 14px 16px;
-      border-radius: 12px;
-      font-size: 13.5px;
-      line-height: 1.5;
-      margin-bottom: 18px;
-      display: none;
+      gap: 6px;
     }
 
     .metrics-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
-    @media (min-width: 600px) {
+    @media (min-width: 620px) {
       .metrics-grid { grid-template-columns: repeat(4, 1fr); }
     }
     .metric {
@@ -242,7 +273,7 @@
       color: var(--muted);
     }
     .metric-val {
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 800;
       letter-spacing: -0.02em;
       margin: 6px 0 4px;
@@ -292,6 +323,7 @@
       font-size: 14px;
       font-family: inherit;
       background: white;
+      color: var(--text);
     }
     input:focus {
       outline: none;
@@ -322,6 +354,10 @@
       gap: 8px;
     }
     .btn-nextday:hover { background: #0f172a; }
+    .btn-nextday:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
 
     .form-grid {
       display: grid;
@@ -340,6 +376,11 @@
       margin-bottom: 5px;
     }
     .full-span { grid-column: 1 / -1; }
+    .helper-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
   </style>
 </head>
 <body>
@@ -349,60 +390,57 @@
         <div class="brand-icon">฿</div>
         <span>PocketGoal</span>
       </div>
-      <div class="engine-pill">C Monte Carlo Engine</div>
+      <div class="engine-pill">100% Daily Split C Engine</div>
     </div>
 
     <!-- ACTIVE DASHBOARD -->
     <div class="card" id="dashboard" style="display:none;">
+      <div class="alert-hero" id="alertHero">
+        <div class="alert-hero-header">
+          <div class="alert-icon">!</div>
+          <span id="alertTitle">Goal Alert</span>
+        </div>
+        <p id="alertReason"></p>
+        <button type="button" class="btn-fix-split" id="fixSplitBtn" style="display:none;"></button>
+      </div>
+
+      <div class="ready-hero" id="readyHero">
+        <div class="ready-hero-title">Target Date Reached — Safe to Buy Now!</div>
+        <p id="readyReason"></p>
+      </div>
+
       <div class="goal-header">
         <span class="status-pill" id="statusBadge">ON TRACK</span>
         <h1 class="goal-title" id="dashTitle">Goal Item</h1>
         <div class="goal-meta" id="goalMeta"></div>
       </div>
 
-      <div class="alert-banner" id="cantAffordBox"></div>
-
-      <!-- Progress Bar -->
-      <div class="progress-box">
-        <div class="progress-top">
-          <div class="progress-balance" id="balanceHeadline">฿0 <span>/ ฿0</span></div>
-          <div class="progress-pct" id="pctHeadline">0%</div>
+      <!-- Deadline Countdown Progress Bar -->
+      <div class="timeline-box">
+        <div class="timeline-top">
+          <div class="timeline-headline" id="timelineHeadline">Day 0 of 1 <span>• 1 day until deadline</span></div>
+          <div class="timeline-pct" id="timelinePctText">0%</div>
         </div>
-        <div class="progress-track">
-          <div class="progress-fill" id="progressBar"></div>
+        <div class="timeline-track">
+          <div class="timeline-fill" id="timelineBar"></div>
         </div>
-      </div>
-
-      <!-- 10,000-SIMULATION FORECAST PANEL -->
-      <div class="forecast-card">
-        <div class="forecast-header">
-          <span class="forecast-title">Forecast • 10,000 Simulated Futures</span>
-          <span class="forecast-sub">Based on your real daily spending</span>
-        </div>
-        <div class="forecast-grid">
-          <div class="forecast-item">
-            <div class="forecast-label">Chance of Making Deadline</div>
-            <div class="forecast-val prob-high" id="forecastProb">0.0%</div>
-          </div>
-          <div class="forecast-item">
-            <div class="forecast-label">Almost Certainly By (95%)</div>
-            <div class="forecast-val" id="forecastDate" style="font-size:19px; padding-top:3px;">—</div>
-          </div>
+        <div class="timeline-legend">
+          <span id="dailyPoolLegend">Today's 100% Pool: ฿0.00 (40% Save / 60% Spend)</span>
+          <span id="deadlineEndLegend">Target Date: —</span>
         </div>
       </div>
 
-      <!-- 4 Core Daily & Cumulative Metrics -->
       <div class="metrics-grid">
-        <div class="metric blue">
-          <div class="metric-label">Need to Save / Day</div>
-          <div class="metric-val" id="needSaveDisplay">฿0.00</div>
-          <div class="metric-sub">Minimum target</div>
+        <div class="metric blue" id="saveCard">
+          <div class="metric-label" id="saveLabel">Save / Day (40%)</div>
+          <div class="metric-val" id="dailySaveDisplay">฿0.00</div>
+          <div class="metric-sub" id="saveSub">Goal fund per day</div>
         </div>
 
-        <div class="metric green" id="canSpendCard">
-          <div class="metric-label">Can Spend / Day</div>
-          <div class="metric-val" id="canSpendDisplay">฿0.00</div>
-          <div class="metric-sub" id="rolloverDisplay">Daily allowance</div>
+        <div class="metric green" id="spendCard">
+          <div class="metric-label" id="spendLabel">Spend / Day (60%)</div>
+          <div class="metric-val" id="dailySpendDisplay">฿0.00</div>
+          <div class="metric-sub" id="spendSub">Daily allowance</div>
         </div>
 
         <div class="metric amber">
@@ -411,17 +449,16 @@
           <div class="metric-sub" id="leftTodayDisplay">Left today: ฿0.00</div>
         </div>
 
-        <div class="metric purple" id="pastSavedCard">
-          <div class="metric-label" id="pastSavedLabel">Past Days Saved</div>
-          <div class="metric-val" id="pastSavedDisplay">฿0.00</div>
-          <div class="metric-sub">Cumulative surplus</div>
+        <div class="metric purple">
+          <div class="metric-label">Locked Goal Fund</div>
+          <div class="metric-val" id="goalSavedDisplay">฿0.00</div>
+          <div class="metric-sub" id="goalSavedSub">Target: ฿0.00</div>
         </div>
       </div>
 
-      <!-- Expense Logger & Next Day Simulator -->
       <div class="action-panel">
         <div class="action-title">
-          <span>Log Today's Expense (฿)</span>
+          <span>Log Today's Expense From Your Spend Bucket (฿)</span>
           <div class="quick-chips">
             <button type="button" class="chip" onclick="quickSpend(50)">+฿50</button>
             <button type="button" class="chip" onclick="quickSpend(100)">+฿100</button>
@@ -433,17 +470,17 @@
           <button type="button" class="btn" onclick="logSpend()">Add Expense</button>
         </div>
 
-        <button type="button" class="btn btn-nextday" onclick="startNewDay()">
-          <span>Next Day → Save History & Update Forecast</span>
+        <button type="button" class="btn btn-nextday" id="nextDayBtn" onclick="startNewDay()">
+          <span>Next Day → Lock Today's Savings</span>
         </button>
       </div>
     </div>
 
     <!-- SETUP CARD -->
     <div class="card">
-      <h3 style="margin:0 0 4px; font-size:18px;">Create or Update Your Goal</h3>
+      <h3 style="margin:0 0 4px; font-size:18px;">Create or Update Your Daily Split Plan</h3>
       <p style="margin:0; font-size:13px; color:var(--muted);">
-        Enter your numbers below—C will calculate your daily limits and simulate 10,000 futures.
+        Your balance is divided across the remaining days (100% per day) and split into <strong>Save %</strong> and <strong>Spend %</strong>.
       </p>
 
       <div class="form-grid">
@@ -453,28 +490,29 @@
         </div>
 
         <div class="field">
-          <label>1. Monthly Income (฿)</label>
-          <input type="number" id="income" placeholder="e.g. 15000" step="0.01" />
+          <label>1. Current Balance (฿)</label>
+          <input type="number" id="balance" placeholder="e.g. 15000" step="0.01" />
         </div>
 
         <div class="field">
-          <label>2. Current Balance (฿)</label>
-          <input type="number" id="balance" placeholder="e.g. 3000" step="0.01" />
+          <label>2. Item Goal Price (฿)</label>
+          <input type="number" id="price" placeholder="e.g. 6000" step="0.01" />
         </div>
 
         <div class="field">
-          <label>3. Item Goal Price (฿)</label>
-          <input type="number" id="price" placeholder="e.g. 8900" step="0.01" />
+          <label>3. Daily Save % (Remainder = Spend %)</label>
+          <input type="number" id="savePct" value="40" min="1" max="100" step="1" oninput="previewSplit()" />
+          <div class="helper-hint" id="splitPreviewHint">40% Save / 60% Spend each day</div>
         </div>
 
         <div class="field">
-          <label>Target Date</label>
+          <label>4. Target Date</label>
           <input type="date" id="deadline" />
         </div>
 
         <div class="field full-span">
           <button type="button" class="btn" style="width:100%; padding:13px; font-size:15px;" onclick="saveSetup()">
-            Calculate & Run 10,000 Simulations
+            Calculate My Daily 60/40 Plan
           </button>
         </div>
       </div>
@@ -483,14 +521,29 @@
 
   <script>
     const statusLabels = {
-      ON_TRACK: "ON TRACK",
-      GOAL_REACHED: "GOAL REACHED — READY TO BUY!",
-      CANT_AFFORD: "CAN'T GET THIS THING",
-      OVERSPENT_TODAY: "OVERSPENT TODAY"
+      ON_TRACK: "ON TRACK — SPLIT HITS GOAL",
+      SPLIT_TOO_LOW: "SAVE % TOO LOW FOR GOAL",
+      GOAL_REACHED: "DEADLINE REACHED — SAFE TO BUY!",
+      CANT_AFFORD: "IMPOSSIBLE — BALANCE BELOW GOAL",
+      OVERSPENT_TODAY: "EXCEEDED TODAY'S SPEND BUCKET"
     };
 
     function formatBaht(num) {
-      return '฿' + parseFloat(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return '\u0E3F' + parseFloat(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function previewSplit() {
+      let s = parseFloat(document.getElementById('savePct').value);
+      if (isNaN(s)) s = 40;
+      s = Math.max(0, Math.min(100, s));
+      const sp = 100 - s;
+      document.getElementById('splitPreviewHint').textContent = `${s}% Save / ${sp}% Spend each day`;
+    }
+
+    async function applyNewSplit(item, balance, price, newSavePct, deadline) {
+      const payload = `${item}|${balance}|${price}|${newSavePct}|${deadline}`;
+      await fetch('/setup', { method: 'POST', body: payload });
+      loadPlan();
     }
 
     async function loadPlan() {
@@ -498,99 +551,118 @@
       const text = (await res.text()).trim();
       if (!text) return;
 
-      const [item, income, balance, price, deadline, daysLeft, needSave, canSpend, spentToday, leftToday, rollover, pastSaved, daysPassed, minDays, status, prob, p95Date] = text.split('|');
+      const [item, balance, price, savePct, spendPct, deadline, daysLeft, daily100, dailySave, dailySpend, spentToday, leftToday, goalSaved, daysPassed, reqSavePct, status] = text.split('|');
 
-      document.getElementById('dashboard').style.display = 'block';
+      const dashCard = document.getElementById('dashboard');
+      dashCard.style.display = 'block';
       document.getElementById('dashTitle').textContent = item;
+
+      dashCard.className = (status === 'CANT_AFFORD') ? 'card impossible-mode' : 'card';
+
+      const balNum = parseFloat(balance);
+      const priceNum = parseFloat(price);
+      const savePctNum = parseFloat(savePct);
+      const spendPctNum = parseFloat(spendPct);
+      const reqSaveNum = parseFloat(reqSavePct);
+      const goalSavedNum = parseFloat(goalSaved);
+      const daysLeftNum = parseInt(daysLeft);
+      const daysPassedNum = parseInt(daysPassed);
+      const totalDays = daysPassedNum + daysLeftNum;
+
       document.getElementById('goalMeta').innerHTML =
-        `<span>Target: <strong>${deadline}</strong></span> • ` +
-        `<span><strong>${daysLeft}</strong> days left</span> • ` +
-        `<span>Income: <strong>${formatBaht(income)}/mo</strong></span>`;
+        `<span>Buy Date: <strong>${deadline}</strong></span> • ` +
+        `<span><strong>${daysLeftNum}</strong> day${daysLeftNum === 1 ? '' : 's'} left</span> • ` +
+        `<span>Remaining Balance: <strong>${formatBaht(balNum)}</strong></span> • ` +
+        `<span>Goal Price: <strong>${formatBaht(priceNum)}</strong></span>`;
 
       const badge = document.getElementById('statusBadge');
       badge.className = `status-pill ${status}`;
       badge.textContent = statusLabels[status] || status;
 
-      const balNum = parseFloat(balance);
-      const priceNum = parseFloat(price);
-      const pct = priceNum > 0 ? Math.min(100, (balNum / priceNum) * 100) : 0;
-      document.getElementById('balanceHeadline').innerHTML = `${formatBaht(balNum)} <span>/ ${formatBaht(priceNum)}</span>`;
-      document.getElementById('pctHeadline').textContent = `${pct.toFixed(1)}%`;
-      document.getElementById('progressBar').style.width = `${pct}%`;
+      // Deadline Progress Bar
+      const timePct = totalDays > 0 ? Math.min(100, (daysPassedNum / totalDays) * 100) : 100;
+      const barEl = document.getElementById('timelineBar');
+      barEl.style.width = `${timePct}%`;
+      barEl.className = (daysLeftNum === 0) ? 'timeline-fill done' : 'timeline-fill';
 
-      // Forecast Update
-      const probNum = parseFloat(prob);
-      const probEl = document.getElementById('forecastProb');
-      probEl.textContent = `${probNum.toFixed(1)}%`;
-      probEl.className = 'forecast-val ' + (probNum >= 75 ? 'prob-high' : (probNum >= 35 ? 'prob-mid' : 'prob-low'));
-      document.getElementById('forecastDate').textContent = p95Date || '—';
+      document.getElementById('timelineHeadline').innerHTML = (daysLeftNum === 0)
+        ? `Day ${totalDays} of ${totalDays} <span>• Target date reached!</span>`
+        : `Day ${daysPassedNum} of ${totalDays} <span>• ${daysLeftNum} day${daysLeftNum === 1 ? '' : 's'} left until deadline</span>`;
+      document.getElementById('timelinePctText').textContent = `${timePct.toFixed(0)}%`;
+      document.getElementById('dailyPoolLegend').textContent = `Today's 100% Pool: ${formatBaht(daily100)} (${savePctNum}% Save / ${spendPctNum}% Spend)`;
+      document.getElementById('deadlineEndLegend').textContent = `Target Date: ${deadline}`;
 
-      document.getElementById('needSaveDisplay').textContent = formatBaht(needSave);
+      // 4 Metric Cards
+      document.getElementById('saveLabel').textContent = `Save / Day (${savePctNum}%)`;
+      document.getElementById('dailySaveDisplay').textContent = formatBaht(dailySave);
+      document.getElementById('saveSub').textContent = `Projected total: ${formatBaht(goalSavedNum + parseFloat(dailySave) * daysLeftNum)}`;
 
-      const spendNum = parseFloat(canSpend);
-      const spendCard = document.getElementById('canSpendCard');
-      const spendEl = document.getElementById('canSpendDisplay');
-      const rollEl = document.getElementById('rolloverDisplay');
-      const alertBox = document.getElementById('cantAffordBox');
-
-      if (spendNum < 0 || status === 'CANT_AFFORD') {
-        spendCard.className = 'metric red';
-        spendEl.textContent = '฿0.00';
-        rollEl.textContent = `Short ${formatBaht(Math.abs(spendNum))}/day`;
-        rollEl.style.color = '#dc2626';
-
-        alertBox.style.display = 'block';
-        const minDaysNum = parseInt(minDays);
-        if (minDaysNum < 0) {
-          alertBox.innerHTML = `<strong>You can't get ${item} right now.</strong> Your monthly income is ฿0, so you can't save toward the remaining balance.`;
-        } else {
-          alertBox.innerHTML = `<strong>You can't get ${item} in ${daysLeft} days.</strong> Even with ฿0 daily spending, your income only provides ${formatBaht(parseFloat(income)/30)}/day (you need ${formatBaht(needSave)}/day). You need at least <strong>${minDaysNum} days</strong> with zero spending.`;
-        }
-      } else {
-        alertBox.style.display = 'none';
-        spendCard.className = 'metric green';
-        spendEl.textContent = formatBaht(canSpend);
-
-        const rollNum = parseFloat(rollover);
-        if (rollNum > 0) {
-          rollEl.textContent = `+${formatBaht(rollNum)} rolled over`;
-          rollEl.style.color = '#059669';
-        } else if (rollNum < 0) {
-          rollEl.textContent = `-${formatBaht(Math.abs(rollNum))} penalty`;
-          rollEl.style.color = '#dc2626';
-        } else {
-          rollEl.textContent = 'Base daily limit';
-          rollEl.style.color = '#64748b';
-        }
-      }
+      document.getElementById('spendLabel').textContent = `Spend / Day (${spendPctNum}%)`;
+      document.getElementById('dailySpendDisplay').textContent = formatBaht(dailySpend);
+      document.getElementById('spendSub').textContent = `${spendPctNum}% of ${formatBaht(daily100)}`;
 
       document.getElementById('spentTodayDisplay').textContent = formatBaht(spentToday);
+      const leftTodayNum = parseFloat(leftToday);
       const leftEl = document.getElementById('leftTodayDisplay');
-      const leftNum = parseFloat(leftToday);
-      leftEl.textContent = leftNum >= 0 ? `Left today: ${formatBaht(leftNum)}` : `Over by ${formatBaht(Math.abs(leftNum))}`;
-      leftEl.style.color = leftNum < 0 ? '#dc2626' : '#64748b';
+      leftEl.textContent = leftTodayNum >= 0
+        ? `Left today: ${formatBaht(leftTodayNum)}`
+        : `Over bucket by ${formatBaht(Math.abs(leftTodayNum))}`;
+      leftEl.style.color = leftTodayNum < 0 ? '#dc2626' : '#64748b';
 
-      document.getElementById('pastSavedLabel').textContent = `Saved (${daysPassed} Day${daysPassed === '1' ? '' : 's'})`;
-      const pastCard = document.getElementById('pastSavedCard');
-      const pastEl = document.getElementById('pastSavedDisplay');
-      const pastNum = parseFloat(pastSaved);
-      pastEl.textContent = formatBaht(pastNum);
-      pastCard.className = pastNum < 0 ? 'metric red' : 'metric purple';
+      document.getElementById('goalSavedDisplay').textContent = formatBaht(goalSavedNum);
+      document.getElementById('goalSavedSub').textContent = `Goal: ${formatBaht(priceNum)}`;
+
+      // Banners
+      const alertHero = document.getElementById('alertHero');
+      const alertTitle = document.getElementById('alertTitle');
+      const alertReason = document.getElementById('alertReason');
+      const fixSplitBtn = document.getElementById('fixSplitBtn');
+      const readyHero = document.getElementById('readyHero');
+      const readyReason = document.getElementById('readyReason');
+      const nextDayBtn = document.getElementById('nextDayBtn');
+
+      alertHero.style.display = 'none';
+      alertHero.className = 'alert-hero';
+      fixSplitBtn.style.display = 'none';
+      readyHero.style.display = 'none';
+
+      nextDayBtn.disabled = (daysLeftNum === 0);
+      nextDayBtn.innerHTML = (daysLeftNum === 0)
+        ? '<span>Target Date Reached!</span>'
+        : '<span>Next Day → Lock Today\'s Savings</span>';
+
+      if (status === 'CANT_AFFORD') {
+        alertHero.style.display = 'block';
+        alertTitle.textContent = 'Impossible — Total Balance Is Lower Than Goal Price';
+        alertReason.innerHTML = `Your available funds (<strong>${formatBaht(balNum + goalSavedNum)}</strong>) are <strong>${formatBaht(priceNum - (balNum + goalSavedNum))}</strong> short of <strong>${item}</strong> (${formatBaht(priceNum)}). Even saving 100% every day cannot reach this goal.`;
+      } else if (status === 'SPLIT_TOO_LOW') {
+        alertHero.style.display = 'block';
+        alertHero.className = 'alert-hero warn-split';
+        const neededPct = Math.min(100, Math.ceil(reqSaveNum));
+        alertTitle.textContent = `Save ${savePctNum}% Is Too Low to Reach ${formatBaht(priceNum)}`;
+        alertReason.innerHTML = `Saving <strong>${savePctNum}%/day</strong> (${formatBaht(dailySave)}/day) only accumulates <strong>${formatBaht(goalSavedNum + parseFloat(dailySave) * daysLeftNum)}</strong> by <strong>${deadline}</strong>. You need at least a <strong>${neededPct}% Save / ${100 - neededPct}% Spend</strong> split to reach <strong>${formatBaht(priceNum)}</strong>.`;
+        fixSplitBtn.style.display = 'inline-block';
+        fixSplitBtn.textContent = `Switch to ${neededPct}% Save / ${100 - neededPct}% Spend`;
+        fixSplitBtn.onclick = () => applyNewSplit(item, balNum + goalSavedNum, price, neededPct, deadline);
+      } else if (status === 'GOAL_REACHED') {
+        readyHero.style.display = 'block';
+        readyReason.innerHTML = `You reached <strong>${deadline}</strong> with <strong>${formatBaht(goalSavedNum + balNum)}</strong>—you can buy <strong>${item}</strong> (${formatBaht(priceNum)}) right now!`;
+      }
     }
 
     async function saveSetup() {
       const item = document.getElementById('item').value.trim().replace(/\|/g, ' ');
-      const income = document.getElementById('income').value;
       const balance = document.getElementById('balance').value;
       const price = document.getElementById('price').value;
+      const savePct = document.getElementById('savePct').value || '40';
       const deadline = document.getElementById('deadline').value;
 
-      if (!item || !income || !balance || !price || !deadline) {
+      if (!item || !balance || !price || !deadline) {
         alert("Please fill out all required fields.");
         return;
       }
 
-      const payload = `${item}|${income}|${balance}|${price}|${deadline}`;
+      const payload = `${item}|${balance}|${price}|${savePct}|${deadline}`;
       await fetch('/setup', { method: 'POST', body: payload });
       loadPlan();
       window.scrollTo({ top: 0, behavior: 'smooth' });
