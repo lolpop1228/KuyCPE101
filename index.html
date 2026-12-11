@@ -158,6 +158,12 @@
     }
 
     .goal-header { margin-bottom: 18px; }
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -180,6 +186,16 @@
     .GOAL_REACHED { background: var(--green-bg); color: var(--green); }
     .CANT_AFFORD, .OVERSPENT_TODAY { background: var(--red-bg); color: var(--red); }
 
+    .delay-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--amber-bg);
+      color: var(--amber);
+      border: 1px solid #fde68a;
+    }
+
     .goal-title {
       font-size: 24px;
       font-weight: 800;
@@ -195,7 +211,6 @@
       flex-wrap: wrap;
     }
 
-    /* Deadline Timeline Progress Bar */
     .timeline-box {
       background: #f8fafc;
       border: 1px solid var(--border);
@@ -354,6 +369,10 @@
       gap: 8px;
     }
     .btn-nextday:hover { background: #0f172a; }
+    .btn-nextday.delay-warn {
+      background: #b91c1c;
+    }
+    .btn-nextday.delay-warn:hover { background: #991b1b; }
     .btn-nextday:disabled {
       background: #94a3b8;
       cursor: not-allowed;
@@ -381,6 +400,113 @@
       color: var(--muted);
       margin-top: 4px;
     }
+
+    /* Day Summary & Confirmation Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-card {
+      background: #ffffff;
+      border-radius: 18px;
+      max-width: 460px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+      border: 1px solid var(--border);
+      animation: popIn 0.18s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .modal-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0;
+    }
+    .modal-day-tag {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--blue-bg);
+      color: var(--blue);
+    }
+    .modal-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0 0 16px;
+    }
+    .summary-list {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      font-size: 13.5px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-row span:first-child { color: var(--muted); font-weight: 500; }
+    .summary-row strong { font-weight: 700; color: var(--text); }
+    .summary-row.highlight-green strong { color: var(--green); }
+    .summary-row.highlight-blue strong { color: var(--blue); }
+    .summary-row.highlight-red strong { color: var(--red); }
+
+    .modal-notice {
+      font-size: 12.5px;
+      line-height: 1.5;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      background: var(--green-bg);
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .modal-notice.warn {
+      background: var(--red-bg);
+      color: #991b1b;
+      border-color: #fecaca;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 10px;
+    }
+    .btn-cancel {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-cancel:hover { background: #e2e8f0; }
+    .btn-confirm-danger {
+      background: #dc2626;
+    }
+    .btn-confirm-danger:hover { background: #b91c1c; }
   </style>
 </head>
 <body>
@@ -390,7 +516,7 @@
         <div class="brand-icon">฿</div>
         <span>PocketGoal</span>
       </div>
-      <div class="engine-pill">100% Daily Split C Engine</div>
+      <div class="engine-pill">Auto-Delay C Engine</div>
     </div>
 
     <!-- ACTIVE DASHBOARD -->
@@ -410,7 +536,10 @@
       </div>
 
       <div class="goal-header">
-        <span class="status-pill" id="statusBadge">ON TRACK</span>
+        <div class="badge-row">
+          <span class="status-pill" id="statusBadge">ON TRACK</span>
+          <span class="delay-pill" id="delayPill" style="display:none;"></span>
+        </div>
         <h1 class="goal-title" id="dashTitle">Goal Item</h1>
         <div class="goal-meta" id="goalMeta"></div>
       </div>
@@ -443,7 +572,7 @@
           <div class="metric-sub" id="spendSub">Daily allowance</div>
         </div>
 
-        <div class="metric amber">
+        <div class="metric amber" id="spentTodayCard">
           <div class="metric-label">Spent Today</div>
           <div class="metric-val" id="spentTodayDisplay">฿0.00</div>
           <div class="metric-sub" id="leftTodayDisplay">Left today: ฿0.00</div>
@@ -470,8 +599,8 @@
           <button type="button" class="btn" onclick="logSpend()">Add Expense</button>
         </div>
 
-        <button type="button" class="btn btn-nextday" id="nextDayBtn" onclick="startNewDay()">
-          <span>Next Day → Lock Today's Savings</span>
+        <button type="button" class="btn btn-nextday" id="nextDayBtn" onclick="openNextDayConfirm()">
+          <span>Next Day → Review & Lock Today's Progress</span>
         </button>
       </div>
     </div>
@@ -480,7 +609,7 @@
     <div class="card">
       <h3 style="margin:0 0 4px; font-size:18px;">Create or Update Your Daily Split Plan</h3>
       <p style="margin:0; font-size:13px; color:var(--muted);">
-        Your balance is divided across the remaining days (100% per day) and split into <strong>Save %</strong> and <strong>Spend %</strong>.
+        If you overspend today's allowance, rolling to the next day automatically delays your deadline and recalculates your daily budget.
       </p>
 
       <div class="form-grid">
@@ -519,17 +648,47 @@
     </div>
   </div>
 
+  <!-- DAY END SUMMARY & CONFIRMATION MODAL -->
+  <div class="modal-backdrop" id="confirmModal" onclick="if(event.target === this) closeConfirmModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">End-of-Day Summary</h3>
+        <span class="modal-day-tag" id="modalDayTag">Day 1 Summary</span>
+      </div>
+      <p class="modal-sub">Review today's numbers before locking savings and advancing to tomorrow.</p>
+
+      <div class="summary-list" id="modalSummaryList"></div>
+      <div class="modal-notice" id="modalNotice"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-cancel" onclick="closeConfirmModal()">Cancel</button>
+        <button type="button" class="btn" id="confirmAdvanceBtn" onclick="confirmAndAdvance()">Confirm & Next Day →</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    let currentPlanState = null;
+
     const statusLabels = {
       ON_TRACK: "ON TRACK — SPLIT HITS GOAL",
       SPLIT_TOO_LOW: "SAVE % TOO LOW FOR GOAL",
       GOAL_REACHED: "DEADLINE REACHED — SAFE TO BUY!",
       CANT_AFFORD: "IMPOSSIBLE — BALANCE BELOW GOAL",
-      OVERSPENT_TODAY: "EXCEEDED TODAY'S SPEND BUCKET"
+      OVERSPENT_TODAY: "OVERSPENT — DEADLINE WILL DELAY"
     };
 
     function formatBaht(num) {
       return '\u0E3F' + parseFloat(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function addDaysISO(dateStr, daysToAdd) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + daysToAdd);
+      const yyyy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
     }
 
     function previewSplit() {
@@ -551,68 +710,91 @@
       const text = (await res.text()).trim();
       if (!text) return;
 
-      const [item, balance, price, savePct, spendPct, deadline, daysLeft, daily100, dailySave, dailySpend, spentToday, leftToday, goalSaved, daysPassed, reqSavePct, status] = text.split('|');
+      const [item, balance, price, savePct, spendPct, deadline, daysLeft, daily100, dailySave, dailySpend, spentToday, leftToday, goalSaved, daysPassed, reqSavePct, delayedTotal, pendingDelay, status] = text.split('|');
 
+      currentPlanState = {
+        item,
+        balance: parseFloat(balance),
+        price: parseFloat(price),
+        savePct: parseFloat(savePct),
+        spendPct: parseFloat(spendPct),
+        deadline,
+        daysLeft: parseInt(daysLeft),
+        daily100: parseFloat(daily100),
+        dailySave: parseFloat(dailySave),
+        dailySpend: parseFloat(dailySpend),
+        spentToday: parseFloat(spentToday),
+        leftToday: parseFloat(leftToday),
+        goalSaved: parseFloat(goalSaved),
+        daysPassed: parseInt(daysPassed),
+        reqSavePct: parseFloat(reqSavePct),
+        delayedTotal: parseInt(delayedTotal),
+        pendingDelay: parseInt(pendingDelay),
+        status
+      };
+
+      const s = currentPlanState;
       const dashCard = document.getElementById('dashboard');
       dashCard.style.display = 'block';
-      document.getElementById('dashTitle').textContent = item;
+      document.getElementById('dashTitle').textContent = s.item;
 
-      dashCard.className = (status === 'CANT_AFFORD') ? 'card impossible-mode' : 'card';
+      dashCard.className = (s.status === 'CANT_AFFORD') ? 'card impossible-mode' : 'card';
 
-      const balNum = parseFloat(balance);
-      const priceNum = parseFloat(price);
-      const savePctNum = parseFloat(savePct);
-      const spendPctNum = parseFloat(spendPct);
-      const reqSaveNum = parseFloat(reqSavePct);
-      const goalSavedNum = parseFloat(goalSaved);
-      const daysLeftNum = parseInt(daysLeft);
-      const daysPassedNum = parseInt(daysPassed);
-      const totalDays = daysPassedNum + daysLeftNum;
+      const totalDays = s.daysPassed + s.daysLeft;
 
       document.getElementById('goalMeta').innerHTML =
-        `<span>Buy Date: <strong>${deadline}</strong></span> • ` +
-        `<span><strong>${daysLeftNum}</strong> day${daysLeftNum === 1 ? '' : 's'} left</span> • ` +
-        `<span>Remaining Balance: <strong>${formatBaht(balNum)}</strong></span> • ` +
-        `<span>Goal Price: <strong>${formatBaht(priceNum)}</strong></span>`;
+        `<span>Buy Date: <strong>${s.deadline}</strong></span> • ` +
+        `<span><strong>${s.daysLeft}</strong> day${s.daysLeft === 1 ? '' : 's'} left</span> • ` +
+        `<span>Remaining Balance: <strong>${formatBaht(s.balance)}</strong></span> • ` +
+        `<span>Goal Price: <strong>${formatBaht(s.price)}</strong></span>`;
 
       const badge = document.getElementById('statusBadge');
-      badge.className = `status-pill ${status}`;
-      badge.textContent = statusLabels[status] || status;
+      badge.className = `status-pill ${s.status}`;
+      badge.textContent = statusLabels[s.status] || s.status;
+
+      const delayPill = document.getElementById('delayPill');
+      if (s.delayedTotal > 0) {
+        delayPill.style.display = 'inline-block';
+        delayPill.textContent = `Delayed +${s.delayedTotal} day${s.delayedTotal === 1 ? '' : 's'} total`;
+      } else {
+        delayPill.style.display = 'none';
+      }
 
       // Deadline Progress Bar
-      const timePct = totalDays > 0 ? Math.min(100, (daysPassedNum / totalDays) * 100) : 100;
+      const timePct = totalDays > 0 ? Math.min(100, (s.daysPassed / totalDays) * 100) : 100;
       const barEl = document.getElementById('timelineBar');
       barEl.style.width = `${timePct}%`;
-      barEl.className = (daysLeftNum === 0) ? 'timeline-fill done' : 'timeline-fill';
+      barEl.className = (s.daysLeft === 0) ? 'timeline-fill done' : 'timeline-fill';
 
-      document.getElementById('timelineHeadline').innerHTML = (daysLeftNum === 0)
+      document.getElementById('timelineHeadline').innerHTML = (s.daysLeft === 0)
         ? `Day ${totalDays} of ${totalDays} <span>• Target date reached!</span>`
-        : `Day ${daysPassedNum} of ${totalDays} <span>• ${daysLeftNum} day${daysLeftNum === 1 ? '' : 's'} left until deadline</span>`;
+        : `Day ${s.daysPassed} of ${totalDays} <span>• ${s.daysLeft} day${s.daysLeft === 1 ? '' : 's'} left until deadline</span>`;
       document.getElementById('timelinePctText').textContent = `${timePct.toFixed(0)}%`;
-      document.getElementById('dailyPoolLegend').textContent = `Today's 100% Pool: ${formatBaht(daily100)} (${savePctNum}% Save / ${spendPctNum}% Spend)`;
-      document.getElementById('deadlineEndLegend').textContent = `Target Date: ${deadline}`;
+      document.getElementById('dailyPoolLegend').textContent = `Today's 100% Pool: ${formatBaht(s.daily100)} (${s.savePct}% Save / ${s.spendPct}% Spend)`;
+      document.getElementById('deadlineEndLegend').textContent = `Target Date: ${s.deadline}`;
 
       // 4 Metric Cards
-      document.getElementById('saveLabel').textContent = `Save / Day (${savePctNum}%)`;
-      document.getElementById('dailySaveDisplay').textContent = formatBaht(dailySave);
-      document.getElementById('saveSub').textContent = `Projected total: ${formatBaht(goalSavedNum + parseFloat(dailySave) * daysLeftNum)}`;
+      document.getElementById('saveLabel').textContent = `Save / Day (${s.savePct}%)`;
+      document.getElementById('dailySaveDisplay').textContent = formatBaht(s.dailySave);
+      document.getElementById('saveSub').textContent = `Projected total: ${formatBaht(s.goalSaved + s.dailySave * s.daysLeft)}`;
 
-      document.getElementById('spendLabel').textContent = `Spend / Day (${spendPctNum}%)`;
-      document.getElementById('dailySpendDisplay').textContent = formatBaht(dailySpend);
-      document.getElementById('spendSub').textContent = `${spendPctNum}% of ${formatBaht(daily100)}`;
+      document.getElementById('spendLabel').textContent = `Spend / Day (${s.spendPct}%)`;
+      document.getElementById('dailySpendDisplay').textContent = formatBaht(s.dailySpend);
+      document.getElementById('spendSub').textContent = `${s.spendPct}% of ${formatBaht(s.daily100)}`;
 
-      document.getElementById('spentTodayDisplay').textContent = formatBaht(spentToday);
-      const leftTodayNum = parseFloat(leftToday);
+      const spentCard = document.getElementById('spentTodayCard');
+      spentCard.className = (s.status === 'OVERSPENT_TODAY') ? 'metric red' : 'metric amber';
+      document.getElementById('spentTodayDisplay').textContent = formatBaht(s.spentToday);
       const leftEl = document.getElementById('leftTodayDisplay');
-      leftEl.textContent = leftTodayNum >= 0
-        ? `Left today: ${formatBaht(leftTodayNum)}`
-        : `Over bucket by ${formatBaht(Math.abs(leftTodayNum))}`;
-      leftEl.style.color = leftTodayNum < 0 ? '#dc2626' : '#64748b';
+      leftEl.textContent = s.leftToday >= 0
+        ? `Left today: ${formatBaht(s.leftToday)}`
+        : `Over bucket by ${formatBaht(Math.abs(s.leftToday))}`;
+      leftEl.style.color = s.leftToday < 0 ? '#dc2626' : '#64748b';
 
-      document.getElementById('goalSavedDisplay').textContent = formatBaht(goalSavedNum);
-      document.getElementById('goalSavedSub').textContent = `Goal: ${formatBaht(priceNum)}`;
+      document.getElementById('goalSavedDisplay').textContent = formatBaht(s.goalSaved);
+      document.getElementById('goalSavedSub').textContent = `Goal: ${formatBaht(s.price)}`;
 
-      // Banners
+      // Banners & Next Day Button
       const alertHero = document.getElementById('alertHero');
       const alertTitle = document.getElementById('alertTitle');
       const alertReason = document.getElementById('alertReason');
@@ -625,29 +807,110 @@
       alertHero.className = 'alert-hero';
       fixSplitBtn.style.display = 'none';
       readyHero.style.display = 'none';
+      nextDayBtn.className = 'btn btn-nextday';
 
-      nextDayBtn.disabled = (daysLeftNum === 0);
-      nextDayBtn.innerHTML = (daysLeftNum === 0)
-        ? '<span>Target Date Reached!</span>'
-        : '<span>Next Day → Lock Today\'s Savings</span>';
+      nextDayBtn.disabled = (s.daysLeft === 0);
+      if (s.daysLeft === 0) {
+        nextDayBtn.innerHTML = '<span>Target Date Reached!</span>';
+      } else if (s.status === 'OVERSPENT_TODAY') {
+        nextDayBtn.className = 'btn btn-nextday delay-warn';
+        nextDayBtn.innerHTML = `<span>Next Day → Review Delay (+${s.pendingDelay} Day${s.pendingDelay === 1 ? '' : 's'})</span>`;
+      } else {
+        nextDayBtn.innerHTML = '<span>Next Day → Review & Lock Today\'s Progress</span>';
+      }
 
-      if (status === 'CANT_AFFORD') {
+      if (s.status === 'OVERSPENT_TODAY') {
+        alertHero.style.display = 'block';
+        const delayedDate = addDaysISO(s.deadline, s.pendingDelay);
+        alertTitle.textContent = `Overspent Today — Deadline Will Delay by +${s.pendingDelay} Day${s.pendingDelay === 1 ? '' : 's'}`;
+        alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(s.dailySpend)}</strong> spend bucket by <strong>${formatBaht(Math.abs(s.leftToday))}</strong>. Clicking <strong>Next Day</strong> will push your target date from <strong>${s.deadline}</strong> to <strong>${delayedDate}</strong> and recalculate your daily 100% pool.`;
+      } else if (s.status === 'CANT_AFFORD') {
         alertHero.style.display = 'block';
         alertTitle.textContent = 'Impossible — Total Balance Is Lower Than Goal Price';
-        alertReason.innerHTML = `Your available funds (<strong>${formatBaht(balNum + goalSavedNum)}</strong>) are <strong>${formatBaht(priceNum - (balNum + goalSavedNum))}</strong> short of <strong>${item}</strong> (${formatBaht(priceNum)}). Even saving 100% every day cannot reach this goal.`;
-      } else if (status === 'SPLIT_TOO_LOW') {
+        alertReason.innerHTML = `Your available funds (<strong>${formatBaht(s.balance + s.goalSaved)}</strong>) are <strong>${formatBaht(s.price - (s.balance + s.goalSaved))}</strong> short of <strong>${s.item}</strong> (${formatBaht(s.price)}). Even saving 100% every day cannot reach this goal.`;
+      } else if (s.status === 'SPLIT_TOO_LOW') {
         alertHero.style.display = 'block';
         alertHero.className = 'alert-hero warn-split';
-        const neededPct = Math.min(100, Math.ceil(reqSaveNum));
-        alertTitle.textContent = `Save ${savePctNum}% Is Too Low to Reach ${formatBaht(priceNum)}`;
-        alertReason.innerHTML = `Saving <strong>${savePctNum}%/day</strong> (${formatBaht(dailySave)}/day) only accumulates <strong>${formatBaht(goalSavedNum + parseFloat(dailySave) * daysLeftNum)}</strong> by <strong>${deadline}</strong>. You need at least a <strong>${neededPct}% Save / ${100 - neededPct}% Spend</strong> split to reach <strong>${formatBaht(priceNum)}</strong>.`;
+        const neededPct = Math.min(100, Math.ceil(s.reqSavePct));
+        alertTitle.textContent = `Save ${s.savePct}% Is Too Low to Reach ${formatBaht(s.price)}`;
+        alertReason.innerHTML = `Saving <strong>${s.savePct}%/day</strong> (${formatBaht(s.dailySave)}/day) only accumulates <strong>${formatBaht(s.goalSaved + s.dailySave * s.daysLeft)}</strong> by <strong>${s.deadline}</strong>. You need at least a <strong>${neededPct}% Save / ${100 - neededPct}% Spend</strong> split to reach <strong>${formatBaht(s.price)}</strong>.`;
         fixSplitBtn.style.display = 'inline-block';
         fixSplitBtn.textContent = `Switch to ${neededPct}% Save / ${100 - neededPct}% Spend`;
-        fixSplitBtn.onclick = () => applyNewSplit(item, balNum + goalSavedNum, price, neededPct, deadline);
-      } else if (status === 'GOAL_REACHED') {
+        fixSplitBtn.onclick = () => applyNewSplit(s.item, s.balance + s.goalSaved, s.price, neededPct, s.deadline);
+      } else if (s.status === 'GOAL_REACHED') {
         readyHero.style.display = 'block';
-        readyReason.innerHTML = `You reached <strong>${deadline}</strong> with <strong>${formatBaht(goalSavedNum + balNum)}</strong>—you can buy <strong>${item}</strong> (${formatBaht(priceNum)}) right now!`;
+        readyReason.innerHTML = `You reached <strong>${s.deadline}</strong> with <strong>${formatBaht(s.goalSaved + s.balance)}</strong>—you can buy <strong>${s.item}</strong> (${formatBaht(s.price)}) right now!`;
       }
+    }
+
+    function openNextDayConfirm() {
+      const s = currentPlanState;
+      if (!s || s.daysLeft === 0) return;
+
+      const isOverspent = s.spentToday > s.dailySpend + 0.005;
+      const savedToday = Math.max(0, s.daily100 - s.spentToday);
+      const totalDeducted = isOverspent ? (s.spentToday + savedToday) : s.daily100;
+      const newBalance = Math.max(0, s.balance - totalDeducted);
+      const newGoalSaved = s.goalSaved + savedToday;
+      const delayAdded = isOverspent ? s.pendingDelay : 0;
+      const newDeadline = addDaysISO(s.deadline, delayAdded);
+      const newDaysLeft = (s.daysLeft - 1) + delayAdded;
+
+      document.getElementById('modalDayTag').textContent = `Day ${s.daysPassed + 1} Rollover`;
+
+      const listEl = document.getElementById('modalSummaryList');
+      listEl.innerHTML = `
+        <div class="summary-row">
+          <span>Today's 100% Daily Pool</span>
+          <strong>${formatBaht(s.daily100)}</strong>
+        </div>
+        <div class="summary-row ${isOverspent ? 'highlight-red' : ''}">
+          <span>Spent Today (Limit: ${formatBaht(s.dailySpend)})</span>
+          <strong>${formatBaht(s.spentToday)}</strong>
+        </div>
+        <div class="summary-row highlight-blue">
+          <span>Locking Into Goal Fund Today</span>
+          <strong>+${formatBaht(savedToday)}</strong>
+        </div>
+        <div class="summary-row">
+          <span>New Locked Goal Fund Total</span>
+          <strong>${formatBaht(newGoalSaved)} / ${formatBaht(s.price)}</strong>
+        </div>
+        <div class="summary-row">
+          <span>Remaining Unallocated Balance</span>
+          <strong>${formatBaht(newBalance)} (${newDaysLeft} day${newDaysLeft === 1 ? '' : 's'} left)</strong>
+        </div>
+      `;
+
+      const noticeEl = document.getElementById('modalNotice');
+      const confirmBtn = document.getElementById('confirmAdvanceBtn');
+
+      if (isOverspent) {
+        noticeEl.className = 'modal-notice warn';
+        noticeEl.innerHTML = `<strong>Overspent by ${formatBaht(Math.abs(s.leftToday))}:</strong> Confirming will delay your target date by <strong>+${delayAdded} day${delayAdded === 1 ? '' : 's'}</strong> (from <strong>${s.deadline}</strong> to <strong>${newDeadline}</strong>) and recalculate tomorrow's daily split.`;
+        confirmBtn.className = 'btn btn-confirm-danger';
+        confirmBtn.innerHTML = `Confirm Delay (+${delayAdded}d) & Next Day →`;
+      } else {
+        const extraSaved = Math.max(0, s.dailySpend - s.spentToday);
+        noticeEl.className = 'modal-notice';
+        noticeEl.innerHTML = extraSaved > 0.005
+          ? `<strong>Great discipline!</strong> You spent <strong>${formatBaht(extraSaved)}</strong> less than your daily allowance, so it rolls straight into your Goal Fund.`
+          : `<strong>Right on target!</strong> You stayed within your daily spend bucket. Target date remains <strong>${s.deadline}</strong>.`;
+        confirmBtn.className = 'btn';
+        confirmBtn.innerHTML = `Confirm & Next Day →`;
+      }
+
+      document.getElementById('confirmModal').classList.add('open');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.remove('open');
+    }
+
+    async function confirmAndAdvance() {
+      closeConfirmModal();
+      await fetch('/newday', { method: 'POST', body: 'next' });
+      loadPlan();
     }
 
     async function saveSetup() {
@@ -678,11 +941,6 @@
 
     async function quickSpend(amount) {
       await fetch('/spend', { method: 'POST', body: String(amount) });
-      loadPlan();
-    }
-
-    async function startNewDay() {
-      await fetch('/newday', { method: 'POST', body: 'next' });
       loadPlan();
     }
 
