@@ -9,25 +9,85 @@
 #pragma comment(lib, "ws2_32.lib")
 
 #define PORT 8080
-#define BUFFER_SIZE 16384
+#define BUFFER_SIZE 32768
+#define MAX_GOALS 3
+#define MIN_SAVE_PCT 60.0
 
-int count_days_between(time_t start_sec, const char *target_date) {
+typedef struct {
+    char name[128];
+    double price;
+    char deadline[32];
+    double saved;
+    int delayed_days;
+    int pending_delay;
+    char status[64];
+} Goal;
+
+typedef struct {
+    char mode[16];          // "chill" or "discipline"
+    double balance;
+    double monthly_income;
+    double save_pct;
+    char current_date[32];
+    double spent_today;
+    int days_passed;
+    int goal_count;
+    Goal goals[MAX_GOALS];
+} PlanState;
+
+int is_leap_year(int y) {
+    return ((y % 4 == 0 && y % 100 != 0) || (y % 400 == 0));
+}
+
+int days_in_month(int y, int m) {
+    static const int dm[13] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (m == 2 && is_leap_year(y)) return 29;
+    return dm[m];
+}
+
+int is_month_end(const char *date_str) {
     int y, m, d;
-    if (sscanf(target_date, "%d-%d-%d", &y, &m, &d) != 3) {
-        return 7;
+    if (sscanf(date_str, "%d-%d-%d", &y, &m, &d) != 3) return 0;
+    return (d == days_in_month(y, m));
+}
+
+int count_days_between_dates(const char *start_date, const char *target_date) {
+    int y1, m1, d1, y2, m2, d2;
+    if (sscanf(start_date, "%d-%d-%d", &y1, &m1, &d1) != 3) return 0;
+    if (sscanf(target_date, "%d-%d-%d", &y2, &m2, &d2) != 3) return 0;
+
+    struct tm t1 = {0}, t2 = {0};
+    t1.tm_year = y1 - 1900; t1.tm_mon = m1 - 1; t1.tm_mday = d1; t1.tm_hour = 12;
+    t2.tm_year = y2 - 1900; t2.tm_mon = m2 - 1; t2.tm_mday = d2; t2.tm_hour = 12;
+
+    double diff = difftime(mktime(&t2), mktime(&t1)) / (60 * 60 * 24);
+    int total_days = (int)floor(diff + 0.5);
+    return (total_days < 0) ? 0 : total_days;
+}
+
+int count_paydays_before_deadline(const char *current_date, const char *deadline) {
+    int cy, cm, cd, dy, dm, dd;
+    if (sscanf(current_date, "%d-%d-%d", &cy, &cm, &cd) != 3) return 0;
+    if (sscanf(deadline, "%d-%d-%d", &dy, &dm, &dd) != 3) return 0;
+
+    int count = 0;
+    int y = cy, m = cm;
+
+    while (1) {
+        int last_d = days_in_month(y, m);
+        if (y > dy || (y == dy && m > dm) || (y == dy && m == dm && last_d >= dd)) {
+            break;
+        }
+        if (y > cy || (y == cy && m > cm) || (y == cy && m == cm && last_d > cd)) {
+            count++;
+        }
+        m++;
+        if (m > 12) {
+            m = 1;
+            y++;
+        }
     }
-
-    struct tm target = {0};
-    target.tm_year = y - 1900;
-    target.tm_mon = m - 1;
-    target.tm_mday = d;
-    target.tm_hour = 12;
-    time_t end_sec = mktime(&target);
-
-    double diff = difftime(end_sec, start_sec) / (60 * 60 * 24);
-    int total_days = (int)(diff + 0.5);
-    if (total_days < 1) total_days = 1;
-    return total_days;
+    return count;
 }
 
 void add_days_to_date(const char *date_str, int add_days, char *out_date, size_t out_size) {
@@ -45,6 +105,19 @@ void add_days_to_date(const char *date_str, int add_days, char *out_date, size_t
     mktime(&t);
 
     snprintf(out_date, out_size, "%04d-%02d-%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
+}
+
+void append_history(const char *date_str, double spent, double limit, double saved, int overspent_flag) {
+    FILE *f = fopen("history.txt", "a");
+    if (f) {
+        fprintf(f, "%s|%.2f|%.2f|%.2f|%d\n", date_str, spent, limit, saved, overspent_flag);
+        fclose(f);
+    }
+}
+
+void clear_history() {
+    FILE *f = fopen("history.txt", "w");
+    if (f) fclose(f);
 }
 
 void send_response(SOCKET client_socket, const char *content_type, const char *body) {
@@ -104,60 +177,366 @@ int receive_full_request(SOCKET client_socket, char *buffer, int max_size) {
     return total;
 }
 
-void save_plan(const char *item, double current_balance, double goal_price,
-               double save_pct, const char *deadline, int days_left,
-               double spent_today, double goal_saved_so_far, int days_passed,
-               int delayed_days_total) {
-    if (days_left < 0) days_left = 0;
-    if (save_pct < 0.0) save_pct = 0.0;
-    if (save_pct > 100.0) save_pct = 100.0;
-    double spend_pct = 100.0 - save_pct;
+int load_state(PlanState *st) {
+    memset(st, 0, sizeof(PlanState));
+    strcpy(st->mode, "chill");
+    st->save_pct = MIN_SAVE_PCT;
 
-    double daily_total_100 = (days_left > 0) ? (current_balance / (double)days_left) : current_balance;
-    double daily_save_target = daily_total_100 * (save_pct / 100.0);
-    double daily_spend_limit = daily_total_100 * (spend_pct / 100.0);
+    FILE *fp = fopen("plan.txt", "r");
+    if (!fp) return 0;
 
-    double left_to_spend_today = daily_spend_limit - spent_today;
-    double projected_goal_fund = goal_saved_so_far + (daily_save_target * (double)days_left);
+    char line[1024];
+    if (!fgets(line, sizeof(line), fp)) {
+        fclose(fp);
+        return 0;
+    }
+    fclose(fp);
 
-    double remaining_goal_needed = goal_price - goal_saved_so_far;
-    if (remaining_goal_needed < 0.0) remaining_goal_needed = 0.0;
-    double required_save_pct = (current_balance > 0.0)
-        ? ((remaining_goal_needed / current_balance) * 100.0)
-        : 999.0;
+    if (sscanf(line, "%15[^|]|%lf|%lf|%lf|%31[^|]|%lf|%d",
+               st->mode, &st->balance, &st->monthly_income, &st->save_pct,
+               st->current_date, &st->spent_today, &st->days_passed) != 7) {
+        return 0;
+    }
 
-    // Preview how many days will be delayed if user clicks Next Day right now while overspent
-    int pending_delay_days = 0;
-    if (spent_today > daily_spend_limit + 0.005) {
-        double overspent = spent_today - daily_spend_limit;
-        if (daily_save_target > 0.01) {
-            pending_delay_days = (int)ceil(overspent / daily_save_target);
+    if (st->save_pct < MIN_SAVE_PCT) st->save_pct = MIN_SAVE_PCT;
+    if (st->save_pct > 100.0) st->save_pct = 100.0;
+
+    FILE *fg = fopen("goals.txt", "r");
+    if (fg) {
+        while (st->goal_count < MAX_GOALS && fgets(line, sizeof(line), fg)) {
+            Goal *g = &st->goals[st->goal_count];
+            if (sscanf(line, "%127[^|]|%lf|%31[^|]|%lf|%d|%d|%63[^\n]",
+                       g->name, &g->price, g->deadline, &g->saved,
+                       &g->delayed_days, &g->pending_delay, g->status) >= 4) {
+                st->goal_count++;
+            }
+        }
+        fclose(fg);
+    }
+    return 1;
+}
+
+void get_latest_deadline(const PlanState *st, char *out_deadline, size_t out_size) {
+    snprintf(out_deadline, out_size, "%s", st->current_date);
+    for (int i = 0; i < st->goal_count; i++) {
+        if (strcmp(st->goals[i].deadline, out_deadline) > 0) {
+            snprintf(out_deadline, out_size, "%s", st->goals[i].deadline);
+        }
+    }
+}
+
+int can_fund_goals_on_schedule(const PlanState *st, const char *sim_start_date,
+                               double start_balance, const double *start_saved,
+                               const char *const *deadlines, double test_save_pct) {
+    if (st->goal_count == 0) return 1;
+
+    char max_dl[32];
+    snprintf(max_dl, sizeof(max_dl), "%s", sim_start_date);
+    for (int i = 0; i < st->goal_count; i++) {
+        if (strcmp(deadlines[i], max_dl) > 0) {
+            snprintf(max_dl, sizeof(max_dl), "%s", deadlines[i]);
+        }
+    }
+
+    int total_sim_days = count_days_between_dates(sim_start_date, max_dl);
+    double bal = start_balance;
+    double saved[MAX_GOALS];
+    for (int i = 0; i < st->goal_count; i++) saved[i] = start_saved[i];
+
+    for (int i = 0; i < st->goal_count; i++) {
+        if (strcmp(deadlines[i], sim_start_date) <= 0 && saved[i] + 0.005 < st->goals[i].price) {
+            return 0;
+        }
+    }
+
+    char cur[32];
+    snprintf(cur, sizeof(cur), "%s", sim_start_date);
+
+    for (int step = 0; step < total_sim_days; step++) {
+        int days_to_max = total_sim_days - step;
+        int paydays = count_paydays_before_deadline(cur, max_dl);
+        double proj_cash = bal + (st->monthly_income * (double)paydays);
+        double daily_100 = (days_to_max > 0) ? (proj_cash / (double)days_to_max) : proj_cash;
+        if (daily_100 < 0.0) daily_100 = 0.0;
+
+        double lockable = (bal < daily_100) ? ((bal > 0.0) ? bal : 0.0) : daily_100;
+        double daily_save = lockable * (test_save_pct / 100.0);
+        double daily_spend = lockable * ((100.0 - test_save_pct) / 100.0);
+
+        double rem_save = daily_save;
+        for (int i = 0; i < st->goal_count; i++) {
+            double need = st->goals[i].price - saved[i];
+            if (need > 0.0 && rem_save > 0.0) {
+                double add = (rem_save >= need) ? need : rem_save;
+                saved[i] += add;
+                rem_save -= add;
+            }
+        }
+        double actual_saved = daily_save - rem_save;
+        if (lockable > 0.0) {
+            bal -= (daily_spend + actual_saved);
+            if (bal < 0.0) bal = 0.0;
+        }
+
+        char next_d[32];
+        add_days_to_date(cur, 1, next_d, sizeof(next_d));
+        snprintf(cur, sizeof(cur), "%s", next_d);
+
+        if (st->monthly_income > 0.0 && is_month_end(cur) && strcmp(cur, max_dl) < 0) {
+            bal += st->monthly_income;
+        }
+
+        for (int i = 0; i < st->goal_count; i++) {
+            if (strcmp(deadlines[i], cur) == 0 && saved[i] + 0.005 < st->goals[i].price) {
+                return 0;
+            }
+        }
+    }
+
+    for (int i = 0; i < st->goal_count; i++) {
+        if (saved[i] + 0.005 < st->goals[i].price) return 0;
+    }
+    return 1;
+}
+
+int find_required_save_pct(const PlanState *st, const char *sim_start_date,
+                           double start_balance, const double *start_saved,
+                           const char *const *deadlines) {
+    for (int pct = (int)MIN_SAVE_PCT; pct <= 100; pct++) {
+        if (can_fund_goals_on_schedule(st, sim_start_date, start_balance, start_saved, deadlines, (double)pct)) {
+            return pct;
+        }
+    }
+    return 999;
+}
+
+int find_minimum_delay_days(const PlanState *st, const char *sim_start_date,
+                            double start_balance, const double *start_saved,
+                            const char *const *base_deadlines, double test_save_pct) {
+    char shifted[MAX_GOALS][32];
+    const char *ptrs[MAX_GOALS];
+
+    for (int delay = 0; delay <= 730; delay++) {
+        for (int i = 0; i < st->goal_count; i++) {
+            if (start_saved[i] + 0.005 >= st->goals[i].price) {
+                snprintf(shifted[i], sizeof(shifted[i]), "%s", base_deadlines[i]);
+            } else {
+                add_days_to_date(base_deadlines[i], delay, shifted[i], sizeof(shifted[i]));
+            }
+            ptrs[i] = shifted[i];
+        }
+        if (can_fund_goals_on_schedule(st, sim_start_date, start_balance, start_saved, ptrs, test_save_pct)) {
+            return delay;
+        }
+    }
+    return -1;
+}
+
+int compute_discipline_next_save_pct(const PlanState *st, const char *tomorrow,
+                                     double bal_after, const double *saved_after,
+                                     const char *const *dl_ptrs, double overspent_amt,
+                                     double proj_cash_after, int days_left_tomorrow) {
+    int sim_req = find_required_save_pct(st, tomorrow, bal_after, saved_after, dl_ptrs);
+    if (sim_req > 100) return 999;
+
+    int cur_pct = (int)ceil(st->save_pct);
+    if (cur_pct < (int)MIN_SAVE_PCT) cur_pct = (int)MIN_SAVE_PCT;
+
+    int pct_bump = 1;
+    if (proj_cash_after > 0.0 && days_left_tomorrow > 0) {
+        double avg_daily_pool = proj_cash_after / (double)days_left_tomorrow;
+        if (avg_daily_pool > 0.01) {
+            pct_bump = (int)ceil((overspent_amt / avg_daily_pool) * 100.0);
+            if (pct_bump < 1) pct_bump = 1;
+        }
+    }
+
+    int tightened = cur_pct + pct_bump;
+    if (tightened > 100) tightened = 100;
+
+    int final_pct = (sim_req > tightened) ? sim_req : tightened;
+    if (final_pct > 100) final_pct = 100;
+    return final_pct;
+}
+
+void compute_daily_metrics(const PlanState *st, double *out_daily_100, double *out_daily_save,
+                           double *out_daily_spend, double *out_eff_cap, int *out_days_left,
+                           int *out_paydays_left, int *out_req_save_pct, int *out_pending_delay,
+                           int *out_preview_disc_pct, double *out_spend_cushion,
+                           char *out_overall_status, size_t status_size) {
+    char max_dl[32];
+    get_latest_deadline(st, max_dl, sizeof(max_dl));
+
+    int days_left = count_days_between_dates(st->current_date, max_dl);
+    int paydays_left = (days_left > 0) ? count_paydays_before_deadline(st->current_date, max_dl) : 0;
+    double future_income = st->monthly_income * (double)paydays_left;
+    double proj_cash = st->balance + future_income;
+
+    double daily_100 = (days_left > 0) ? (proj_cash / (double)days_left) : proj_cash;
+    if (daily_100 < 0.0) daily_100 = 0.0;
+
+    double daily_save = daily_100 * (st->save_pct / 100.0);
+    double daily_spend = daily_100 * ((100.0 - st->save_pct) / 100.0);
+
+    double eff_cap = daily_spend;
+    int cash_starved = 0;
+    if (days_left > 0 && st->balance < daily_spend - 0.005) {
+        eff_cap = (st->balance > 0.0) ? st->balance : 0.0;
+        cash_starved = 1;
+    }
+
+    double cur_saved[MAX_GOALS];
+    const char *dl_ptrs[MAX_GOALS];
+    int all_funded = (st->goal_count > 0);
+    double total_goal_needed = 0.0;
+
+    for (int i = 0; i < st->goal_count; i++) {
+        cur_saved[i] = st->goals[i].saved;
+        dl_ptrs[i] = st->goals[i].deadline;
+        if (cur_saved[i] + 0.005 < st->goals[i].price) {
+            all_funded = 0;
+            total_goal_needed += (st->goals[i].price - cur_saved[i]);
+        }
+    }
+
+    double spend_cushion = (proj_cash - st->spent_today) - total_goal_needed;
+
+    int req_save_pct = find_required_save_pct(st, st->current_date, st->balance, cur_saved, dl_ptrs);
+
+    int pending_delay = 0;
+    int preview_disc_pct = (int)ceil(st->save_pct);
+
+    if (days_left > 0 && st->spent_today > eff_cap + 0.005) {
+        double overspent_amt = st->spent_today - eff_cap;
+        double lockable = (st->balance < daily_100) ? ((st->balance > 0.0) ? st->balance : 0.0) : daily_100;
+        double saved_today = lockable - st->spent_today;
+        if (saved_today < 0.0) saved_today = 0.0;
+
+        double bal_after = st->balance - (st->spent_today + saved_today);
+        double rem_save = saved_today;
+        double saved_after[MAX_GOALS];
+        for (int i = 0; i < st->goal_count; i++) {
+            saved_after[i] = cur_saved[i];
+            double need = st->goals[i].price - saved_after[i];
+            if (need > 0.0 && rem_save > 0.0) {
+                double add = (rem_save >= need) ? need : rem_save;
+                saved_after[i] += add;
+                rem_save -= add;
+            }
+        }
+
+        char tomorrow[32];
+        add_days_to_date(st->current_date, 1, tomorrow, sizeof(tomorrow));
+        if (st->monthly_income > 0.0 && is_month_end(tomorrow) && strcmp(tomorrow, max_dl) < 0) {
+            bal_after += st->monthly_income;
+        }
+
+        int days_left_tom = days_left - 1;
+        int paydays_tom = (days_left_tom > 0) ? count_paydays_before_deadline(tomorrow, max_dl) : 0;
+        double proj_cash_tom = bal_after + (st->monthly_income * (double)paydays_tom);
+
+        if (strcmp(st->mode, "discipline") == 0) {
+            int disc_pct = compute_discipline_next_save_pct(st, tomorrow, bal_after, saved_after,
+                                                            dl_ptrs, overspent_amt, proj_cash_tom, days_left_tom);
+            if (disc_pct <= 100) {
+                preview_disc_pct = disc_pct;
+                pending_delay = 0;
+            } else {
+                preview_disc_pct = 100;
+                int d = find_minimum_delay_days(st, tomorrow, bal_after, saved_after, dl_ptrs, 100.0);
+                pending_delay = (d > 0) ? d : 0;
+            }
         } else {
-            pending_delay_days = 1;
+            int d = find_minimum_delay_days(st, tomorrow, bal_after, saved_after, dl_ptrs, st->save_pct);
+            pending_delay = (d > 0) ? d : 0;
         }
     }
 
     const char *status = "ON_TRACK";
-    if (days_left == 0) {
-        status = (goal_saved_so_far + current_balance + 0.005 >= goal_price) ? "GOAL_REACHED" : "CANT_AFFORD";
-    } else if (current_balance + goal_saved_so_far + 0.005 < goal_price) {
+    if (st->goal_count == 0) {
+        status = "NO_GOALS";
+    } else if (all_funded) {
+        status = "ALL_GOALS_FUNDED";
+    } else if (days_left == 0) {
+        status = "DEADLINE_PASSED";
+    } else if (spend_cushion < -0.005) {
         status = "CANT_AFFORD";
-    } else if (spent_today > daily_spend_limit + 0.005) {
-        status = "OVERSPENT_TODAY";
-    } else if (projected_goal_fund + 0.005 < goal_price) {
+    } else if (st->spent_today > eff_cap + 0.005) {
+        status = (st->balance - st->spent_today < -0.005) ? "PRE_PAYDAY_DEFICIT" : "OVERSPENT_TODAY";
+    } else if (st->balance < -0.005) {
+        status = "PRE_PAYDAY_DEFICIT";
+    } else if (eff_cap <= 0.005) {
+        status = "ZERO_SPEND_RECOVERY";
+    } else if (req_save_pct > (int)ceil(st->save_pct)) {
         status = "SPLIT_TOO_LOW";
+    } else if (cash_starved) {
+        status = "LOW_CASH_PRE_PAYDAY";
     }
 
-    FILE *f = fopen("plan.txt", "w");
-    if (f) {
-        // 18 fields:
-        // 1:item|2:balance|3:price|4:save_pct|5:spend_pct|6:deadline|7:days_left|8:daily_100|9:daily_save|10:daily_spend|11:spent_today|12:left_today|13:goal_saved|14:days_passed|15:req_save_pct|16:delayed_total|17:pending_delay|18:status
-        fprintf(f, "%s|%.2f|%.2f|%.1f|%.1f|%s|%d|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%d|%.1f|%d|%d|%s\n",
-                item, current_balance, goal_price, save_pct, spend_pct, deadline,
-                days_left, daily_total_100, daily_save_target, daily_spend_limit,
-                spent_today, left_to_spend_today, goal_saved_so_far, days_passed,
-                required_save_pct, delayed_days_total, pending_delay_days, status);
-        fclose(f);
+    *out_daily_100 = daily_100;
+    *out_daily_save = daily_save;
+    *out_daily_spend = daily_spend;
+    *out_eff_cap = eff_cap;
+    *out_days_left = days_left;
+    *out_paydays_left = paydays_left;
+    *out_req_save_pct = req_save_pct;
+    *out_pending_delay = pending_delay;
+    *out_preview_disc_pct = preview_disc_pct;
+    *out_spend_cushion = spend_cushion;
+    snprintf(out_overall_status, status_size, "%s", status);
+}
+
+void save_state(PlanState *st) {
+    if (st->save_pct < MIN_SAVE_PCT) st->save_pct = MIN_SAVE_PCT;
+    if (st->save_pct > 100.0) st->save_pct = 100.0;
+
+    double daily_100, daily_save, daily_spend, eff_cap, spend_cushion;
+    int days_left, paydays_left, req_save_pct, pending_delay, preview_disc_pct;
+    char overall_status[64];
+
+    compute_daily_metrics(st, &daily_100, &daily_save, &daily_spend, &eff_cap,
+                          &days_left, &paydays_left, &req_save_pct, &pending_delay,
+                          &preview_disc_pct, &spend_cushion, overall_status, sizeof(overall_status));
+
+    double spend_pct = 100.0 - st->save_pct;
+    double left_today = eff_cap - st->spent_today;
+
+    FILE *fp = fopen("plan.txt", "w");
+    if (fp) {
+        fprintf(fp, "%s|%.2f|%.2f|%.1f|%s|%.2f|%d|%.1f|%d|%d|%.2f|%.2f|%.2f|%.2f|%.2f|%d|%d|%d|%.2f|%s\n",
+                st->mode, st->balance, st->monthly_income, st->save_pct, st->current_date,
+                st->spent_today, st->days_passed, spend_pct, days_left, paydays_left,
+                daily_100, daily_save, daily_spend, eff_cap, left_today,
+                req_save_pct, pending_delay, preview_disc_pct, spend_cushion, overall_status);
+        fclose(fp);
+    }
+
+    int active_found = 0;
+    FILE *fg = fopen("goals.txt", "w");
+    if (fg) {
+        for (int i = 0; i < st->goal_count; i++) {
+            Goal *g = &st->goals[i];
+            int g_days = count_days_between_dates(st->current_date, g->deadline);
+            if (g->saved + 0.005 >= g->price) {
+                g->saved = g->price;
+                strcpy(g->status, "FUNDED");
+                g->pending_delay = 0;
+            } else if (!active_found) {
+                active_found = 1;
+                g->pending_delay = pending_delay;
+                if (g_days == 0) strcpy(g->status, "OVERDUE");
+                else if (st->spent_today > eff_cap + 0.005) strcpy(g->status, "OVERSPENT");
+                else strcpy(g->status, "ACTIVE");
+            } else {
+                g->pending_delay = pending_delay;
+                strcpy(g->status, "QUEUED");
+            }
+
+            fprintf(fg, "%s|%.2f|%s|%.2f|%d|%d|%s\n",
+                    g->name, g->price, g->deadline, g->saved,
+                    g->delayed_days, g->pending_delay, g->status);
+        }
+        fclose(fg);
     }
 }
 
@@ -181,7 +560,7 @@ int main() {
     }
 
     listen(server_fd, 5);
-    printf("PocketGoal (Auto-Delay on Overspend) running at http://localhost:%d\n", PORT);
+    printf("PocketGoal (60% Min Save + Mock Data + 3-Goal Queue) running at http://localhost:%d\n", PORT);
 
     while (1) {
         client_socket = accept(server_fd, (struct sockaddr *)&address, &addrlen);
@@ -200,95 +579,287 @@ int main() {
             send_response(client_socket, "text/plain", plan);
             free(plan);
         }
+        else if (strncmp(buffer, "GET /goals ", 11) == 0) {
+            char *goals = read_file("goals.txt");
+            send_response(client_socket, "text/plain", goals);
+            free(goals);
+        }
+        else if (strncmp(buffer, "GET /history ", 13) == 0) {
+            char *hist = read_file("history.txt");
+            send_response(client_socket, "text/plain", hist);
+            free(hist);
+        }
         else if (strncmp(buffer, "POST /setup ", 12) == 0) {
             char *body = strstr(buffer, "\r\n\r\n");
             if (body) {
                 body += 4;
-                char item[128], deadline[32];
-                double balance, price, save_pct;
-                if (sscanf(body, "%127[^|]|%lf|%lf|%lf|%31s",
-                           item, &balance, &price, &save_pct, deadline) == 5) {
-                    time_t now = time(NULL);
-                    struct tm *t = localtime(&now);
-                    t->tm_hour = 12;
-                    time_t start_sec = mktime(t);
+                PlanState st;
+                memset(&st, 0, sizeof(PlanState));
 
-                    int days_left = count_days_between(start_sec, deadline);
-                    save_plan(item, balance, price, save_pct, deadline, days_left, 0.0, 0.0, 0, 0);
+                char *tok = strtok(body, "|");
+                if (tok) snprintf(st.mode, sizeof(st.mode), "%s", tok);
+                tok = strtok(NULL, "|");
+                if (tok) st.balance = atof(tok);
+                tok = strtok(NULL, "|");
+                if (tok) st.monthly_income = atof(tok);
+                tok = strtok(NULL, "|");
+                if (tok) st.save_pct = atof(tok);
+                if (st.save_pct < MIN_SAVE_PCT) st.save_pct = MIN_SAVE_PCT;
+
+                time_t now = time(NULL);
+                struct tm *t = localtime(&now);
+                snprintf(st.current_date, sizeof(st.current_date), "%04d-%02d-%02d",
+                         t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
+
+                while (st.goal_count < MAX_GOALS) {
+                    char *gname = strtok(NULL, "|");
+                    char *gprice = strtok(NULL, "|");
+                    char *gdl = strtok(NULL, "|\r\n");
+                    if (!gname || !gprice || !gdl) break;
+
+                    Goal *g = &st.goals[st.goal_count];
+                    snprintf(g->name, sizeof(g->name), "%s", gname);
+                    g->price = atof(gprice);
+                    snprintf(g->deadline, sizeof(g->deadline), "%s", gdl);
+                    g->saved = 0.0;
+                    g->delayed_days = 0;
+                    g->pending_delay = 0;
+                    st.goal_count++;
                 }
+
+                clear_history();
+                save_state(&st);
+            }
+            send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /import ", 13) == 0) {
+            char *body = strstr(buffer, "\r\n\r\n");
+            if (body) {
+                body += 4;
+                PlanState st;
+                memset(&st, 0, sizeof(PlanState));
+                strcpy(st.mode, "chill");
+                st.save_pct = MIN_SAVE_PCT;
+
+                clear_history();
+
+                char *saveptr = NULL;
+                char *line = strtok_s(body, "\r\n", &saveptr);
+                int first_line = 1;
+
+                while (line != NULL) {
+                    if (first_line) {
+                        first_line = 0;
+                        sscanf(line, "%15[^|]|%lf|%lf|%lf|%31[^|]|%lf|%d",
+                               st.mode, &st.balance, &st.monthly_income, &st.save_pct,
+                               st.current_date, &st.spent_today, &st.days_passed);
+                        if (st.save_pct < MIN_SAVE_PCT) st.save_pct = MIN_SAVE_PCT;
+                    } else if (strncmp(line, "GOAL|", 5) == 0 && st.goal_count < MAX_GOALS) {
+                        Goal *g = &st.goals[st.goal_count];
+                        if (sscanf(line + 5, "%127[^|]|%lf|%31[^|]|%lf|%d",
+                                   g->name, &g->price, g->deadline, &g->saved, &g->delayed_days) >= 4) {
+                            g->pending_delay = 0;
+                            st.goal_count++;
+                        }
+                    } else if (strncmp(line, "HIST|", 5) == 0) {
+                        char hdate[32];
+                        double hspent, hlimit, hsaved;
+                        int hover;
+                        if (sscanf(line + 5, "%31[^|]|%lf|%lf|%lf|%d",
+                                   hdate, &hspent, &hlimit, &hsaved, &hover) == 5) {
+                            append_history(hdate, hspent, hlimit, hsaved, hover);
+                        }
+                    }
+                    line = strtok_s(NULL, "\r\n", &saveptr);
+                }
+
+                save_state(&st);
+            }
+            send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /addgoal ", 14) == 0) {
+            char *body = strstr(buffer, "\r\n\r\n");
+            PlanState st;
+            if (body && load_state(&st) && st.goal_count < MAX_GOALS) {
+                body += 4;
+                char name[128], dl[32];
+                double price;
+                if (sscanf(body, "%127[^|]|%lf|%31s", name, &price, dl) == 3) {
+                    Goal *g = &st.goals[st.goal_count];
+                    snprintf(g->name, sizeof(g->name), "%s", name);
+                    g->price = price;
+                    snprintf(g->deadline, sizeof(g->deadline), "%s", dl);
+                    g->saved = 0.0;
+                    g->delayed_days = 0;
+                    g->pending_delay = 0;
+                    st.goal_count++;
+                    save_state(&st);
+                }
+            }
+            send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /movegoal ", 15) == 0) {
+            char *body = strstr(buffer, "\r\n\r\n");
+            PlanState st;
+            if (body && load_state(&st)) {
+                body += 4;
+                int idx = 0, dir = 0;
+                if (sscanf(body, "%d|%d", &idx, &dir) == 2) {
+                    int target = idx + dir;
+                    if (idx >= 0 && idx < st.goal_count && target >= 0 && target < st.goal_count) {
+                        Goal tmp = st.goals[idx];
+                        st.goals[idx] = st.goals[target];
+                        st.goals[target] = tmp;
+                        save_state(&st);
+                    }
+                }
+            }
+            send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /delgoal ", 14) == 0) {
+            char *body = strstr(buffer, "\r\n\r\n");
+            PlanState st;
+            if (body && load_state(&st)) {
+                body += 4;
+                int idx = atoi(body);
+                if (idx >= 0 && idx < st.goal_count) {
+                    for (int i = idx; i < st.goal_count - 1; i++) {
+                        st.goals[i] = st.goals[i + 1];
+                    }
+                    st.goal_count--;
+                    save_state(&st);
+                }
+            }
+            send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /setmode ", 14) == 0) {
+            char *body = strstr(buffer, "\r\n\r\n");
+            PlanState st;
+            if (body && load_state(&st)) {
+                body += 4;
+                if (strncmp(body, "discipline", 10) == 0) strcpy(st.mode, "discipline");
+                else strcpy(st.mode, "chill");
+                save_state(&st);
+            }
+            send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /resplit ", 14) == 0) {
+            char *body = strstr(buffer, "\r\n\r\n");
+            PlanState st;
+            if (body && load_state(&st)) {
+                body += 4;
+                st.save_pct = atof(body);
+                if (st.save_pct < MIN_SAVE_PCT) st.save_pct = MIN_SAVE_PCT;
+                save_state(&st);
             }
             send_response(client_socket, "text/plain", "OK");
         }
         else if (strncmp(buffer, "POST /spend ", 12) == 0) {
             char *body = strstr(buffer, "\r\n\r\n");
-            if (body) {
+            PlanState st;
+            if (body && load_state(&st)) {
                 body += 4;
-                double amount = 0;
-                sscanf(body, "%lf", &amount);
-
-                char *existing = read_file("plan.txt");
-                char item[128], deadline[32], status[64];
-                int days_left, days_passed, delayed_total, pending_delay;
-                double balance, price, save_pct, spend_pct, daily_100, daily_save, daily_spend, spent_today, left_today, goal_saved, req_save_pct;
-
-                if (sscanf(existing, "%127[^|]|%lf|%lf|%lf|%lf|%31[^|]|%d|%lf|%lf|%lf|%lf|%lf|%lf|%d|%lf|%d|%d|%63[^\n]",
-                           item, &balance, &price, &save_pct, &spend_pct, deadline,
-                           &days_left, &daily_100, &daily_save, &daily_spend,
-                           &spent_today, &left_today, &goal_saved, &days_passed,
-                           &req_save_pct, &delayed_total, &pending_delay, status) == 18) {
-                    spent_today += amount;
-                    save_plan(item, balance, price, save_pct, deadline, days_left, spent_today, goal_saved, days_passed, delayed_total);
-                }
-                free(existing);
+                st.spent_today += atof(body);
+                save_state(&st);
             }
             send_response(client_socket, "text/plain", "OK");
         }
         else if (strncmp(buffer, "POST /newday ", 13) == 0) {
-            char *existing = read_file("plan.txt");
-            char item[128], deadline[32], status[64];
-            int days_left, days_passed, delayed_total, pending_delay;
-            double balance, price, save_pct, spend_pct, daily_100, daily_save, daily_spend, spent_today, left_today, goal_saved, req_save_pct;
+            PlanState st;
+            if (load_state(&st) && st.goal_count > 0) {
+                double daily_100, daily_save, daily_spend, eff_cap, spend_cushion;
+                int days_left, paydays_left, req_save_pct, pending_delay, preview_disc_pct;
+                char overall_status[64];
 
-            if (sscanf(existing, "%127[^|]|%lf|%lf|%lf|%lf|%31[^|]|%d|%lf|%lf|%lf|%lf|%lf|%lf|%d|%lf|%d|%d|%63[^\n]",
-                       item, &balance, &price, &save_pct, &spend_pct, deadline,
-                       &days_left, &daily_100, &daily_save, &daily_spend,
-                       &spent_today, &left_today, &goal_saved, &days_passed,
-                       &req_save_pct, &delayed_total, &pending_delay, status) == 18) {
+                compute_daily_metrics(&st, &daily_100, &daily_save, &daily_spend, &eff_cap,
+                                      &days_left, &paydays_left, &req_save_pct, &pending_delay,
+                                      &preview_disc_pct, &spend_cushion, overall_status, sizeof(overall_status));
+
                 if (days_left > 0) {
-                    int delay_added = 0;
-                    double saved_today = 0.0;
+                    int overspent_flag = (st.spent_today > eff_cap + 0.005) ? 1 : 0;
+                    double overspent_amt = overspent_flag ? (st.spent_today - eff_cap) : 0.0;
 
-                    if (spent_today > daily_spend + 0.005) {
-                        // Overspent! Calculate delay days, push deadline back, and deduct total cash spent today
-                        double overspent = spent_today - daily_spend;
-                        delay_added = (daily_save > 0.01) ? (int)ceil(overspent / daily_save) : 1;
+                    double lockable_pool = (st.balance < daily_100) ? ((st.balance > 0.0) ? st.balance : 0.0) : daily_100;
+                    double available_for_goals = lockable_pool - st.spent_today;
+                    if (available_for_goals < 0.0) available_for_goals = 0.0;
 
-                        // Any unspent portion of the Save bucket (if overspent < daily_save) is still locked
-                        saved_today = daily_100 - spent_today;
-                        if (saved_today < 0.0) saved_today = 0.0;
+                    double rem_save = available_for_goals;
+                    for (int i = 0; i < st.goal_count; i++) {
+                        double need = st.goals[i].price - st.goals[i].saved;
+                        if (need > 0.0 && rem_save > 0.0) {
+                            double add = (rem_save >= need) ? need : rem_save;
+                            st.goals[i].saved += add;
+                            rem_save -= add;
+                        }
+                    }
+                    double actual_saved_today = available_for_goals - rem_save;
 
-                        double total_deducted = spent_today + saved_today;
-                        balance -= total_deducted;
-                        if (balance < 0.0) balance = 0.0;
-                    } else {
-                        // Within budget: lock all unspent money from today's 100% pool into Goal Fund
-                        saved_today = daily_100 - spent_today;
-                        balance -= daily_100;
-                        if (balance < 0.0) balance = 0.0;
+                    st.balance -= (st.spent_today + actual_saved_today);
+                    if (!overspent_flag && st.balance < 0.0 && st.balance > -0.005) st.balance = 0.0;
+
+                    append_history(st.current_date, st.spent_today, eff_cap, actual_saved_today, overspent_flag);
+
+                    char next_date[32];
+                    add_days_to_date(st.current_date, 1, next_date, sizeof(next_date));
+                    snprintf(st.current_date, sizeof(st.current_date), "%s", next_date);
+                    st.days_passed += 1;
+                    st.spent_today = 0.0;
+
+                    char max_dl[32];
+                    get_latest_deadline(&st, max_dl, sizeof(max_dl));
+                    if (st.monthly_income > 0.0 && is_month_end(st.current_date) && strcmp(st.current_date, max_dl) < 0) {
+                        st.balance += st.monthly_income;
                     }
 
-                    goal_saved += saved_today;
-                    days_passed += 1;
-                    days_left = (days_left - 1) + delay_added;
-                    delayed_total += delay_added;
+                    double cur_saved[MAX_GOALS];
+                    const char *dl_ptrs[MAX_GOALS];
+                    for (int i = 0; i < st.goal_count; i++) {
+                        cur_saved[i] = st.goals[i].saved;
+                        dl_ptrs[i] = st.goals[i].deadline;
+                    }
 
-                    char new_deadline[32];
-                    add_days_to_date(deadline, delay_added, new_deadline, sizeof(new_deadline));
+                    if (overspent_flag) {
+                        if (strcmp(st.mode, "discipline") == 0) {
+                            int days_left_tom = count_days_between_dates(st.current_date, max_dl);
+                            int paydays_tom = (days_left_tom > 0) ? count_paydays_before_deadline(st.current_date, max_dl) : 0;
+                            double proj_cash_tom = st.balance + (st.monthly_income * (double)paydays_tom);
 
-                    save_plan(item, balance, price, save_pct, new_deadline, days_left, 0.0, goal_saved, days_passed, delayed_total);
+                            int new_disc_pct = compute_discipline_next_save_pct(&st, st.current_date, st.balance, cur_saved,
+                                                                                dl_ptrs, overspent_amt, proj_cash_tom, days_left_tom);
+                            if (new_disc_pct <= 100) {
+                                st.save_pct = (double)new_disc_pct;
+                            } else {
+                                st.save_pct = 100.0;
+                                int min_delay = find_minimum_delay_days(&st, st.current_date, st.balance, cur_saved, dl_ptrs, 100.0);
+                                if (min_delay > 0) {
+                                    for (int i = 0; i < st.goal_count; i++) {
+                                        if (st.goals[i].saved + 0.005 < st.goals[i].price) {
+                                            char shifted[32];
+                                            add_days_to_date(st.goals[i].deadline, min_delay, shifted, sizeof(shifted));
+                                            snprintf(st.goals[i].deadline, sizeof(st.goals[i].deadline), "%s", shifted);
+                                            st.goals[i].delayed_days += min_delay;
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            int min_delay = find_minimum_delay_days(&st, st.current_date, st.balance, cur_saved, dl_ptrs, st.save_pct);
+                            if (min_delay > 0) {
+                                for (int i = 0; i < st.goal_count; i++) {
+                                    if (st.goals[i].saved + 0.005 < st.goals[i].price) {
+                                        char shifted[32];
+                                        add_days_to_date(st.goals[i].deadline, min_delay, shifted, sizeof(shifted));
+                                        snprintf(st.goals[i].deadline, sizeof(st.goals[i].deadline), "%s", shifted);
+                                        st.goals[i].delayed_days += min_delay;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    save_state(&st);
                 }
             }
-            free(existing);
             send_response(client_socket, "text/plain", "OK");
         }
 

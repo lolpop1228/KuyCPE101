@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PocketGoal — Daily 60/40 Spend & Save Split</title>
+  <title>PocketGoal — 3-Goal Priority Queue & Chill/Discipline Split</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -38,13 +38,15 @@
       min-height: 100vh;
     }
 
-    .container { max-width: 740px; margin: 0 auto; }
+    .container { max-width: 820px; margin: 0 auto; }
 
     .topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 10px;
     }
     .brand {
       display: flex;
@@ -65,14 +67,33 @@
       font-weight: 800;
       font-size: 16px;
     }
-    .engine-pill {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      background: rgba(255,255,255,0.85);
+    .mode-switch-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.9);
       border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 999px;
+    }
+    .mode-pill-btn {
+      border: none;
+      background: transparent;
       padding: 5px 12px;
       border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .mode-pill-btn.active-chill {
+      background: #0284c7;
+      color: white;
+    }
+    .mode-pill-btn.active-discipline {
+      background: #7c3aed;
+      color: white;
     }
 
     .card {
@@ -99,17 +120,23 @@
     .alert-hero.warn-split {
       background: linear-gradient(135deg, #b45309 0%, #d97706 100%);
     }
+    .alert-hero.info-discipline {
+      background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%);
+    }
+    .alert-hero.recovery-state {
+      background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    }
     .alert-hero-header {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 17px;
+      font-size: 16.5px;
       font-weight: 800;
       margin-bottom: 6px;
     }
     .alert-icon {
-      width: 26px;
-      height: 26px;
+      width: 25px;
+      height: 25px;
       border-radius: 50%;
       background: rgba(255,255,255,0.2);
       display: grid;
@@ -146,23 +173,15 @@
       margin-bottom: 18px;
       display: none;
     }
-    .ready-hero-title {
-      font-size: 16px;
-      font-weight: 800;
-      margin-bottom: 4px;
-    }
-    .ready-hero p {
-      margin: 0;
-      font-size: 13px;
-      color: #d1fae5;
-    }
+    .ready-hero-title { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+    .ready-hero p { margin: 0; font-size: 13px; color: #d1fae5; }
 
-    .goal-header { margin-bottom: 18px; }
     .badge-row {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      margin-bottom: 10px;
     }
     .status-pill {
       display: inline-flex;
@@ -182,78 +201,190 @@
       background: currentColor;
     }
     .ON_TRACK { background: var(--blue-bg); color: var(--blue); }
-    .SPLIT_TOO_LOW { background: var(--amber-bg); color: var(--amber); }
-    .GOAL_REACHED { background: var(--green-bg); color: var(--green); }
-    .CANT_AFFORD, .OVERSPENT_TODAY { background: var(--red-bg); color: var(--red); }
+    .SPLIT_TOO_LOW, .LOW_CASH_PRE_PAYDAY, .ZERO_SPEND_RECOVERY, .PRE_PAYDAY_DEFICIT { background: var(--amber-bg); color: var(--amber); }
+    .ALL_GOALS_FUNDED { background: var(--green-bg); color: var(--green); }
+    .CANT_AFFORD, .OVERSPENT_TODAY, .DEADLINE_PASSED { background: var(--red-bg); color: var(--red); }
 
-    .delay-pill {
+    .payday-pill {
       font-size: 12px;
       font-weight: 700;
       padding: 5px 11px;
       border-radius: 999px;
-      background: var(--amber-bg);
-      color: var(--amber);
-      border: 1px solid #fde68a;
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid #a7f3d0;
+    }
+    .simdate-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid var(--border);
+    }
+    .cushion-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid var(--border);
+    }
+    .cushion-pill.danger {
+      background: var(--red-bg);
+      color: var(--red);
+      border-color: #fecaca;
     }
 
-    .goal-title {
-      font-size: 24px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin: 8px 0 4px;
-    }
-    .goal-meta {
+    .wallet-meta {
       font-size: 13px;
       color: var(--muted);
       display: flex;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
+      margin-bottom: 16px;
     }
 
-    .timeline-box {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
+    .goals-section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .goals-section-title {
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .goal-queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
       margin-bottom: 18px;
     }
-    .timeline-top {
+    .goal-item-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      transition: border-color 0.2s;
+    }
+    .goal-item-card.active-goal {
+      background: #ffffff;
+      border: 2px solid var(--blue);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+    }
+    .goal-item-card.funded-goal {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+    .goal-item-top {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 8px;
+      align-items: center;
+      gap: 10px;
       flex-wrap: wrap;
-      gap: 6px;
+      margin-bottom: 8px;
     }
-    .timeline-headline { font-size: 16px; font-weight: 800; }
-    .timeline-headline span { font-size: 13px; font-weight: 500; color: var(--muted); }
-    .timeline-pct { font-size: 14px; font-weight: 800; color: var(--primary); }
-    .timeline-track {
-      height: 14px;
+    .goal-item-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .priority-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: #1e293b;
+      color: white;
+    }
+    .active-goal .priority-badge { background: var(--blue); }
+    .funded-goal .priority-badge { background: var(--green); }
+
+    .goal-item-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .goal-state-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
       border-radius: 999px;
-      overflow: hidden;
       background: #e2e8f0;
+      color: #475569;
     }
-    .timeline-fill {
+    .goal-state-tag.ACTIVE { background: var(--blue-bg); color: var(--blue); }
+    .goal-state-tag.FUNDED { background: var(--green-bg); color: var(--green); }
+    .goal-state-tag.OVERSPENT, .goal-state-tag.OVERDUE { background: var(--red-bg); color: var(--red); }
+
+    .goal-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .mini-btn {
+      background: white;
+      border: 1px solid var(--border);
+      color: #334155;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: #f1f5f9; }
+    .mini-btn.del:hover { background: #fee2e2; color: #dc2626; border-color: #fecaca; }
+
+    .goal-progress-track {
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+      margin-bottom: 7px;
+    }
+    .goal-progress-fill {
       height: 100%;
-      width: 0%;
       border-radius: 999px;
       background: linear-gradient(90deg, #0d9488, #2563eb);
-      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: width 0.35s ease;
     }
-    .timeline-fill.done {
+    .funded-goal .goal-progress-fill {
       background: linear-gradient(90deg, #059669, #10b981);
     }
-    .timeline-legend {
+    .goal-item-bottom {
       display: flex;
       justify-content: space-between;
-      margin-top: 9px;
       font-size: 12px;
       font-weight: 600;
       color: var(--muted);
       flex-wrap: wrap;
       gap: 6px;
+    }
+
+    .quick-add-goal-box {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .quick-add-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr auto;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 640px) {
+      .quick-add-row { grid-template-columns: 1fr; }
     }
 
     .metrics-grid {
@@ -332,10 +463,10 @@
     .input-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
     input {
       width: 100%;
-      padding: 11px 13px;
+      padding: 10px 12px;
       border: 1px solid #cbd5e1;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-family: inherit;
       background: white;
       color: var(--text);
@@ -347,10 +478,10 @@
     }
 
     .btn {
-      padding: 11px 18px;
+      padding: 10px 16px;
       border: none;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
@@ -362,6 +493,8 @@
     .btn-nextday {
       width: 100%;
       margin-top: 12px;
+      padding: 12px 18px;
+      font-size: 14px;
       background: #1e293b;
       display: flex;
       justify-content: center;
@@ -369,23 +502,266 @@
       gap: 8px;
     }
     .btn-nextday:hover { background: #0f172a; }
-    .btn-nextday.delay-warn {
-      background: #b91c1c;
-    }
+    .btn-nextday.delay-warn { background: #b91c1c; }
     .btn-nextday.delay-warn:hover { background: #991b1b; }
-    .btn-nextday:disabled {
-      background: #94a3b8;
-      cursor: not-allowed;
+    .btn-nextday.discipline-warn { background: #6d28d9; }
+    .btn-nextday.discipline-warn:hover { background: #5b21b6; }
+    .btn-nextday:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    .mock-box {
+      background: #f8fafc;
+      border: 1.5px dashed #94a3b8;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .mock-preset-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+    @media (min-width: 600px) {
+      .mock-preset-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    .mock-preset-btn {
+      background: white;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .mock-preset-btn:hover {
+      border-color: var(--primary);
+      background: #f0fdfa;
+    }
+    .mock-preset-btn strong {
+      display: block;
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .mock-preset-btn span {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+      display: block;
+    }
+    textarea.mock-textarea {
+      width: 100%;
+      min-height: 95px;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 12px;
+      resize: vertical;
+      margin-top: 8px;
+    }
+
+    .mode-selector-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin: 14px 0 18px;
+    }
+    @media (min-width: 560px) {
+      .mode-selector-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .mode-option {
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      cursor: pointer;
+      background: #f8fafc;
+      transition: all 0.15s ease;
+    }
+    .mode-option:hover { border-color: #94a3b8; }
+    .mode-option.selected-chill {
+      border-color: #0284c7;
+      background: #f0f9ff;
+    }
+    .mode-option.selected-discipline {
+      border-color: #7c3aed;
+      background: #f5f3ff;
+    }
+    .mode-option-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .mode-option-desc {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .setup-goals-wrapper {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 14px;
+    }
+    .setup-goal-row {
+      display: grid;
+      grid-template-columns: auto 1.5fr 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    @media (max-width: 640px) {
+      .setup-goal-row { grid-template-columns: 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    }
+
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .cal-title { font-size: 18px; font-weight: 800; margin: 0; }
+    .cal-nav { display: flex; align-items: center; gap: 8px; }
+    .cal-month-label {
+      font-size: 14px;
+      font-weight: 700;
+      min-width: 135px;
+      text-align: center;
+    }
+    .cal-nav-btn {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cal-nav-btn:hover { background: #e2e8f0; }
+
+    .cal-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 14px;
+      padding: 8px 12px;
+      background: #f8fafc;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 6px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .cal-cell {
+      min-height: 78px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 6px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+    .cal-cell.empty { background: #f8fafc; border-color: transparent; }
+    .cal-cell.today { border: 2px solid var(--blue); background: #f8fbff; }
+    .cal-cell.past-ok { background: #f0fdf4; border-color: #bbf7d0; }
+    .cal-cell.past-over { background: #fef2f2; border-color: #fecaca; }
+    .cal-cell.payday-cell { box-shadow: inset 0 0 0 1.5px #10b981; }
+    .cal-cell.deadline-cell { border: 2px solid var(--purple); background: var(--purple-bg); }
+
+    .cal-day-top { display: flex; justify-content: space-between; align-items: center; }
+    .cal-day-num { font-weight: 800; font-size: 12.5px; color: var(--text); }
+    .cal-today-tag {
+      font-size: 9px;
+      font-weight: 800;
+      background: var(--blue);
+      color: white;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .cal-badges { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+    .badge-spend-ok {
+      background: #dcfce7;
+      color: #166534;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 5px;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge-spend-over {
+      background: #fee2e2;
+      color: #991b1b;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 5px;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge-salary {
+      background: #059669;
+      color: white;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 5px;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge-goal {
+      background: var(--purple);
+      color: white;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 5px;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .form-grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 14px;
-      margin-top: 14px;
     }
     @media (min-width: 560px) {
-      .form-grid { grid-template-columns: 1fr 1fr; }
+      .form-grid { grid-template-columns: 1fr 1fr 1fr; }
     }
     .field label {
       display: block;
@@ -394,14 +770,12 @@
       color: #334155;
       margin-bottom: 5px;
     }
-    .full-span { grid-column: 1 / -1; }
     .helper-hint {
       font-size: 11.5px;
       color: var(--muted);
       margin-top: 4px;
     }
 
-    /* Day Summary & Confirmation Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -413,13 +787,11 @@
       padding: 16px;
       z-index: 1000;
     }
-    .modal-backdrop.open {
-      display: flex;
-    }
+    .modal-backdrop.open { display: flex; }
     .modal-card {
       background: #ffffff;
       border-radius: 18px;
-      max-width: 460px;
+      max-width: 480px;
       width: 100%;
       padding: 24px;
       box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
@@ -436,11 +808,7 @@
       align-items: center;
       margin-bottom: 6px;
     }
-    .modal-title {
-      font-size: 18px;
-      font-weight: 800;
-      margin: 0;
-    }
+    .modal-title { font-size: 18px; font-weight: 800; margin: 0; }
     .modal-day-tag {
       font-size: 12px;
       font-weight: 700;
@@ -449,11 +817,7 @@
       background: var(--blue-bg);
       color: var(--blue);
     }
-    .modal-sub {
-      font-size: 13px;
-      color: var(--muted);
-      margin: 0 0 16px;
-    }
+    .modal-sub { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
     .summary-list {
       background: #f8fafc;
       border: 1px solid var(--border);
@@ -472,8 +836,9 @@
     .summary-row:last-child { border-bottom: none; }
     .summary-row span:first-child { color: var(--muted); font-weight: 500; }
     .summary-row strong { font-weight: 700; color: var(--text); }
-    .summary-row.highlight-green strong { color: var(--green); }
     .summary-row.highlight-blue strong { color: var(--blue); }
+    .summary-row.highlight-green strong { color: var(--green); }
+    .summary-row.highlight-purple strong { color: var(--purple); }
     .summary-row.highlight-red strong { color: var(--red); }
 
     .modal-notice {
@@ -491,7 +856,11 @@
       color: #991b1b;
       border-color: #fecaca;
     }
-
+    .modal-notice.discipline {
+      background: var(--purple-bg);
+      color: #5b21b6;
+      border-color: #ddd6fe;
+    }
     .modal-actions {
       display: grid;
       grid-template-columns: 1fr 1.4fr;
@@ -503,10 +872,10 @@
       border: 1px solid #cbd5e1;
     }
     .btn-cancel:hover { background: #e2e8f0; }
-    .btn-confirm-danger {
-      background: #dc2626;
-    }
+    .btn-confirm-danger { background: #dc2626; }
     .btn-confirm-danger:hover { background: #b91c1c; }
+    .btn-confirm-discipline { background: #7c3aed; }
+    .btn-confirm-discipline:hover { background: #6d28d9; }
   </style>
 </head>
 <body>
@@ -516,7 +885,10 @@
         <div class="brand-icon">฿</div>
         <span>PocketGoal</span>
       </div>
-      <div class="engine-pill">Auto-Delay C Engine</div>
+      <div class="mode-switch-bar" id="topModeBar" style="display:none;">
+        <button type="button" class="mode-pill-btn" id="pillChill" onclick="switchActiveMode('chill')">Chill Mode</button>
+        <button type="button" class="mode-pill-btn" id="pillDiscipline" onclick="switchActiveMode('discipline')">Discipline Mode</button>
+      </div>
     </div>
 
     <!-- ACTIVE DASHBOARD -->
@@ -531,43 +903,47 @@
       </div>
 
       <div class="ready-hero" id="readyHero">
-        <div class="ready-hero-title">Target Date Reached — Safe to Buy Now!</div>
+        <div class="ready-hero-title">All Priority Goals 100% Funded!</div>
         <p id="readyReason"></p>
       </div>
 
-      <div class="goal-header">
-        <div class="badge-row">
-          <span class="status-pill" id="statusBadge">ON TRACK</span>
-          <span class="delay-pill" id="delayPill" style="display:none;"></span>
-        </div>
-        <h1 class="goal-title" id="dashTitle">Goal Item</h1>
-        <div class="goal-meta" id="goalMeta"></div>
+      <div class="badge-row">
+        <span class="status-pill" id="statusBadge">ON TRACK</span>
+        <span class="payday-pill" id="paydayPill" style="display:none;"></span>
+        <span class="cushion-pill" id="cushionPill">Spendable Cushion: —</span>
+        <span class="simdate-pill" id="simDatePill">Sim Date: —</span>
       </div>
 
-      <!-- Deadline Countdown Progress Bar -->
-      <div class="timeline-box">
-        <div class="timeline-top">
-          <div class="timeline-headline" id="timelineHeadline">Day 0 of 1 <span>• 1 day until deadline</span></div>
-          <div class="timeline-pct" id="timelinePctText">0%</div>
-        </div>
-        <div class="timeline-track">
-          <div class="timeline-fill" id="timelineBar"></div>
-        </div>
-        <div class="timeline-legend">
-          <span id="dailyPoolLegend">Today's 100% Pool: ฿0.00 (40% Save / 60% Spend)</span>
-          <span id="deadlineEndLegend">Target Date: —</span>
+      <div class="wallet-meta" id="walletMeta"></div>
+
+      <!-- 3-GOAL PRIORITY QUEUE -->
+      <div class="goals-section-header">
+        <span class="goals-section-title">Priority Goal Queue (Max 3 • Funded #1 → #2 → #3)</span>
+        <span style="font-size:12px; font-weight:700; color:var(--muted);" id="goalCountBadge">0 / 3 Goals</span>
+      </div>
+      <div class="goal-queue-list" id="goalQueueList"></div>
+
+      <!-- Quick Add Goal when < 3 goals -->
+      <div class="quick-add-goal-box" id="quickAddGoalBox">
+        <div style="font-size:12.5px; font-weight:700; color:#334155;">+ Add Another Goal to Queue (Remaining Slot)</div>
+        <div class="quick-add-row">
+          <input type="text" id="addGoalName" placeholder="Goal item name..." />
+          <input type="number" id="addGoalPrice" placeholder="Price (฿)" step="0.01" />
+          <input type="date" id="addGoalDeadline" />
+          <button type="button" class="btn" onclick="addNewGoalToQueue()">Add</button>
         </div>
       </div>
 
+      <!-- 4 METRIC CARDS -->
       <div class="metrics-grid">
-        <div class="metric blue" id="saveCard">
-          <div class="metric-label" id="saveLabel">Save / Day (40%)</div>
+        <div class="metric blue">
+          <div class="metric-label" id="saveLabel">Save / Day (60%)</div>
           <div class="metric-val" id="dailySaveDisplay">฿0.00</div>
-          <div class="metric-sub" id="saveSub">Goal fund per day</div>
+          <div class="metric-sub" id="saveSub">Goes to Priority #1</div>
         </div>
 
-        <div class="metric green" id="spendCard">
-          <div class="metric-label" id="spendLabel">Spend / Day (60%)</div>
+        <div class="metric green" id="spendMetricCard">
+          <div class="metric-label" id="spendLabel">Spend / Day (40%)</div>
           <div class="metric-val" id="dailySpendDisplay">฿0.00</div>
           <div class="metric-sub" id="spendSub">Daily allowance</div>
         </div>
@@ -579,15 +955,16 @@
         </div>
 
         <div class="metric purple">
-          <div class="metric-label">Locked Goal Fund</div>
+          <div class="metric-label">Total Locked Fund</div>
           <div class="metric-val" id="goalSavedDisplay">฿0.00</div>
-          <div class="metric-sub" id="goalSavedSub">Target: ฿0.00</div>
+          <div class="metric-sub" id="goalSavedSub">Across all goals</div>
         </div>
       </div>
 
+      <!-- EXPENSE & NEXT DAY ACTION PANEL -->
       <div class="action-panel">
         <div class="action-title">
-          <span>Log Today's Expense From Your Spend Bucket (฿)</span>
+          <span>Log Today's Expense (฿)</span>
           <div class="quick-chips">
             <button type="button" class="chip" onclick="quickSpend(50)">+฿50</button>
             <button type="button" class="chip" onclick="quickSpend(100)">+฿100</button>
@@ -605,46 +982,137 @@
       </div>
     </div>
 
-    <!-- SETUP CARD -->
-    <div class="card">
-      <h3 style="margin:0 0 4px; font-size:18px;">Create or Update Your Daily Split Plan</h3>
-      <p style="margin:0; font-size:13px; color:var(--muted);">
-        If you overspend today's allowance, rolling to the next day automatically delays your deadline and recalculates your daily budget.
-      </p>
-
-      <div class="form-grid">
-        <div class="field full-span">
-          <label>What do you want to buy?</label>
-          <input type="text" id="item" placeholder="e.g. Sony WH-1000XM5 Headphones" />
-        </div>
-
-        <div class="field">
-          <label>1. Current Balance (฿)</label>
-          <input type="number" id="balance" placeholder="e.g. 15000" step="0.01" />
-        </div>
-
-        <div class="field">
-          <label>2. Item Goal Price (฿)</label>
-          <input type="number" id="price" placeholder="e.g. 6000" step="0.01" />
-        </div>
-
-        <div class="field">
-          <label>3. Daily Save % (Remainder = Spend %)</label>
-          <input type="number" id="savePct" value="40" min="1" max="100" step="1" oninput="previewSplit()" />
-          <div class="helper-hint" id="splitPreviewHint">40% Save / 60% Spend each day</div>
-        </div>
-
-        <div class="field">
-          <label>4. Target Date</label>
-          <input type="date" id="deadline" />
-        </div>
-
-        <div class="field full-span">
-          <button type="button" class="btn" style="width:100%; padding:13px; font-size:15px;" onclick="saveSetup()">
-            Calculate My Daily 60/40 Plan
-          </button>
+    <!-- SPENDING & PAYDAY CALENDAR -->
+    <div class="card" id="calendarCard" style="display:none;">
+      <div class="cal-header">
+        <h3 class="cal-title">Spending History & Payday Calendar</h3>
+        <div class="cal-nav">
+          <button type="button" class="cal-nav-btn" onclick="changeCalMonth(-1)">← Prev</button>
+          <span class="cal-month-label" id="calMonthLabel">December 2026</span>
+          <button type="button" class="cal-nav-btn" onclick="changeCalMonth(1)">Next →</button>
         </div>
       </div>
+
+      <div class="cal-legend">
+        <span class="legend-item"><span class="dot" style="background:#2563eb;"></span> Today</span>
+        <span class="legend-item"><span class="dot" style="background:#16a34a;"></span> Within Budget</span>
+        <span class="legend-item"><span class="dot" style="background:#dc2626;"></span> Overspent</span>
+        <span class="legend-item"><span class="dot" style="background:#059669;"></span> Month-End Salary</span>
+        <span class="legend-item"><span class="dot" style="background:#7c3aed;"></span> Goal Target Date</span>
+      </div>
+
+      <div class="cal-weekdays">
+        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
+    <!-- MOCK DATA IMPORTER CARD -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <h3 style="margin:0; font-size:17px;">Quick Test: Import Mock Data</h3>
+          <p style="margin:3px 0 0; font-size:12.5px; color:var(--muted);">
+            Load a ready-made scenario (with calendar history & 3 priority goals) or paste custom JSON/text mock data.
+          </p>
+        </div>
+        <button type="button" class="mini-btn" onclick="toggleCustomMockBox()">Paste Custom JSON / Text</button>
+      </div>
+
+      <div class="mock-preset-grid">
+        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('chill_3goals')">
+          <strong>1. Chill 3-Goal Queue</strong>
+          <span>฿8,500 cash + ฿25k/mo salary, 60% Save, 3 goals & 4 days history</span>
+        </button>
+
+        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('discipline_over')">
+          <strong>2. Discipline Overspend</strong>
+          <span>Strict deadlines (65% Save), overspent today to test % tightening</span>
+        </button>
+
+        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('pre_payday')">
+          <strong>3. Pre-Payday Low Cash</strong>
+          <span>฿350 cash left before month-end ฿24k salary arrives</span>
+        </button>
+      </div>
+
+      <div class="mock-box" id="customMockBox" style="display:none; margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="font-size:12.5px;">Custom Mock Data (JSON or Pipe Format • Min 60% Save)</strong>
+          <label class="mini-btn" style="cursor:pointer;">
+            Upload .json / .txt
+            <input type="file" accept=".json,.txt" style="display:none;" onchange="handleMockFileUpload(event)" />
+          </label>
+        </div>
+        <textarea class="mock-textarea" id="customMockInput" placeholder='{"mode":"chill","balance":8500,"monthlyIncome":25000,"savePct":60,"currentDate":"2026-12-11","spentToday":300,"daysPassed":3,"goals":[{"name":"AirPods Pro","price":6500,"deadline":"2026-12-25","saved":1800,"delayedDays":0}],"history":[]}'></textarea>
+        <button type="button" class="btn" style="margin-top:8px; width:100%;" onclick="importCustomMockText()">
+          Import Custom Mock Data
+        </button>
+      </div>
+    </div>
+
+    <!-- SETUP CARD -->
+    <div class="card">
+      <h3 style="margin:0 0 4px; font-size:18px;">1. Choose Your Saving Mode Before Calculating</h3>
+      <p style="margin:0; font-size:13px; color:var(--muted);">
+        Decide how PocketGoal handles overspending before starting your plan.
+      </p>
+
+      <div class="mode-selector-grid">
+        <div class="mode-option selected-chill" id="optChill" onclick="selectSetupMode('chill')">
+          <div class="mode-option-title">
+            <span>Chill Mode</span>
+            <span style="font-size:11px; color:#0284c7;">Flexible Deadline</span>
+          </div>
+          <div class="mode-option-desc">
+            Keep your Save % / Spend % split steady. If you overspend, your target date pushes back automatically until you catch up.
+          </div>
+        </div>
+
+        <div class="mode-option" id="optDiscipline" onclick="selectSetupMode('discipline')">
+          <div class="mode-option-title">
+            <span>Discipline Mode</span>
+            <span style="font-size:11px; color:#7c3aed;">Strict Deadline</span>
+          </div>
+          <div class="mode-option-desc">
+            Keep your target date locked. If you overspend, your Spend % automatically shrinks (all the way to 0% if needed) to hit the deadline—only delaying if even 100% Save is impossible.
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin:0 0 10px; font-size:16px;">2. Wallet & Daily Split</h3>
+      <div class="form-grid">
+        <div class="field">
+          <label>Current Cash On Hand (฿)</label>
+          <input type="number" id="balance" placeholder="e.g. 8000" step="0.01" />
+        </div>
+
+        <div class="field">
+          <label>Monthly Salary (End of Month) (฿)</label>
+          <input type="number" id="monthlyIncome" placeholder="e.g. 25000 (0 if none)" value="0" step="0.01" />
+        </div>
+
+        <div class="field">
+          <label>Daily Save % (Min 60% • Remainder = Spend %)</label>
+          <input type="number" id="savePct" value="60" min="60" max="100" step="1" oninput="previewSplit()" />
+          <div class="helper-hint" id="splitPreviewHint">60% Save / 40% Spend each day</div>
+        </div>
+      </div>
+
+      <div class="setup-goals-wrapper">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <strong style="font-size:14px;">3. Priority Goal Queue (Up to 3 Items)</strong>
+          <button type="button" class="mini-btn" id="setupAddRowBtn" onclick="addSetupGoalRow()">+ Add Goal Slot</button>
+        </div>
+        <div style="font-size:12px; color:var(--muted); margin-top:3px;">
+          100% of your daily Save bucket funds Priority #1 first, then automatically rolls over to Priority #2 and #3.
+        </div>
+        <div id="setupGoalRows"></div>
+      </div>
+
+      <button type="button" class="btn" style="width:100%; margin-top:16px; padding:13px; font-size:15px;" onclick="saveSetup()">
+        Calculate Plan & Start Priority Queue
+      </button>
     </div>
   </div>
 
@@ -668,18 +1136,47 @@
   </div>
 
   <script>
-    let currentPlanState = null;
+    const MIN_SAVE_PCT = 60;
+    let selectedSetupMode = 'chill';
+    let currentPlan = null;
+    let currentGoals = [];
+    let historyMap = {};
+    let calYear = null;
+    let calMonth = null;
 
     const statusLabels = {
-      ON_TRACK: "ON TRACK — SPLIT HITS GOAL",
-      SPLIT_TOO_LOW: "SAVE % TOO LOW FOR GOAL",
-      GOAL_REACHED: "DEADLINE REACHED — SAFE TO BUY!",
-      CANT_AFFORD: "IMPOSSIBLE — BALANCE BELOW GOAL",
-      OVERSPENT_TODAY: "OVERSPENT — DEADLINE WILL DELAY"
+      ON_TRACK: "ON TRACK — SPLIT HITS ALL GOALS",
+      SPLIT_TOO_LOW: "SAVE % TOO LOW FOR DEADLINES",
+      ALL_GOALS_FUNDED: "ALL GOALS 100% FUNDED!",
+      CANT_AFFORD: "FAILED — SPENDABLE CUSHION BELOW ฿0",
+      OVERSPENT_TODAY: "OVERSPENT TODAY",
+      PRE_PAYDAY_DEFICIT: "PRE-PAYDAY RECOVERY — ฿0 SPEND UNTIL PAYDAY",
+      ZERO_SPEND_RECOVERY: "0-SPEND RECOVERY — ฿0 ALLOWANCE TODAY",
+      LOW_CASH_PRE_PAYDAY: "LOW CASH — SPEND CAPPED UNTIL PAYDAY",
+      DEADLINE_PASSED: "DEADLINE REACHED",
+      NO_GOALS: "NO GOALS IN QUEUE"
     };
+
+    const monthNames = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
 
     function formatBaht(num) {
       return '\u0E3F' + parseFloat(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatShortBaht(num) {
+      const n = parseFloat(num);
+      return '\u0E3F' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toFixed(0));
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
     }
 
     function addDaysISO(dateStr, daysToAdd) {
@@ -691,110 +1188,476 @@
       return `${yyyy}-${mm}-${dd}`;
     }
 
+    function isLastDayOfMonthISO(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return d === new Date(y, m, 0).getDate();
+    }
+
+    function selectSetupMode(mode) {
+      selectedSetupMode = mode;
+      document.getElementById('optChill').className = 'mode-option' + (mode === 'chill' ? ' selected-chill' : '');
+      document.getElementById('optDiscipline').className = 'mode-option' + (mode === 'discipline' ? ' selected-discipline' : '');
+    }
+
     function previewSplit() {
       let s = parseFloat(document.getElementById('savePct').value);
-      if (isNaN(s)) s = 40;
-      s = Math.max(0, Math.min(100, s));
-      const sp = 100 - s;
-      document.getElementById('splitPreviewHint').textContent = `${s}% Save / ${sp}% Spend each day`;
+      if (isNaN(s)) s = MIN_SAVE_PCT;
+      s = Math.max(MIN_SAVE_PCT, Math.min(100, s));
+      document.getElementById('splitPreviewHint').textContent = `${s}% Save / ${100 - s}% Spend each day`;
     }
 
-    async function applyNewSplit(item, balance, price, newSavePct, deadline) {
-      const payload = `${item}|${balance}|${price}|${newSavePct}|${deadline}`;
-      await fetch('/setup', { method: 'POST', body: payload });
-      loadPlan();
+    function addSetupGoalRow(name = '', price = '', deadline = '') {
+      const container = document.getElementById('setupGoalRows');
+      if (container.children.length >= 3) return;
+
+      const idx = container.children.length + 1;
+      const row = document.createElement('div');
+      row.className = 'setup-goal-row';
+      row.innerHTML = `
+        <span class="priority-badge">#${idx}</span>
+        <input type="text" class="sg-name" placeholder="Goal #${idx} item name..." value="${name}" />
+        <input type="number" class="sg-price" placeholder="Price (\u0E3F)" step="0.01" value="${price}" />
+        <input type="date" class="sg-deadline" value="${deadline}" />
+        <button type="button" class="mini-btn del" onclick="removeSetupGoalRow(this)">×</button>
+      `;
+      container.appendChild(row);
+      renumberSetupRows();
     }
 
-    async function loadPlan() {
-      const res = await fetch('/plan');
-      const text = (await res.text()).trim();
-      if (!text) return;
+    function removeSetupGoalRow(btn) {
+      const container = document.getElementById('setupGoalRows');
+      if (container.children.length <= 1) return;
+      btn.parentElement.remove();
+      renumberSetupRows();
+    }
 
-      const [item, balance, price, savePct, spendPct, deadline, daysLeft, daily100, dailySave, dailySpend, spentToday, leftToday, goalSaved, daysPassed, reqSavePct, delayedTotal, pendingDelay, status] = text.split('|');
+    function renumberSetupRows() {
+      const container = document.getElementById('setupGoalRows');
+      Array.from(container.children).forEach((row, i) => {
+        row.querySelector('.priority-badge').textContent = `#${i + 1}`;
+        row.querySelector('.sg-name').placeholder = `Goal #${i + 1} item name...`;
+      });
+      document.getElementById('setupAddRowBtn').style.display = (container.children.length >= 3) ? 'none' : 'inline-block';
+    }
 
-      currentPlanState = {
-        item,
-        balance: parseFloat(balance),
-        price: parseFloat(price),
-        savePct: parseFloat(savePct),
-        spendPct: parseFloat(spendPct),
-        deadline,
-        daysLeft: parseInt(daysLeft),
-        daily100: parseFloat(daily100),
-        dailySave: parseFloat(dailySave),
-        dailySpend: parseFloat(dailySpend),
-        spentToday: parseFloat(spentToday),
-        leftToday: parseFloat(leftToday),
-        goalSaved: parseFloat(goalSaved),
-        daysPassed: parseInt(daysPassed),
-        reqSavePct: parseFloat(reqSavePct),
-        delayedTotal: parseInt(delayedTotal),
-        pendingDelay: parseInt(pendingDelay),
-        status
-      };
+    function toggleCustomMockBox() {
+      const box = document.getElementById('customMockBox');
+      box.style.display = (box.style.display === 'none') ? 'block' : 'none';
+    }
 
-      const s = currentPlanState;
-      const dashCard = document.getElementById('dashboard');
-      dashCard.style.display = 'block';
-      document.getElementById('dashTitle').textContent = s.item;
+    async function sendImportObject(data) {
+      const lines = [];
+      const curDate = data.currentDate || getTodayISO();
+      const clampedSave = Math.max(MIN_SAVE_PCT, Math.min(100, parseFloat(data.savePct ?? MIN_SAVE_PCT)));
 
-      dashCard.className = (s.status === 'CANT_AFFORD') ? 'card impossible-mode' : 'card';
+      lines.push(
+        `${data.mode || 'chill'}|${data.balance ?? 5000}|${data.monthlyIncome ?? 0}|${clampedSave}|${curDate}|${data.spentToday ?? 0}|${data.daysPassed ?? 0}`
+      );
 
-      const totalDays = s.daysPassed + s.daysLeft;
+      (data.goals || []).slice(0, 3).forEach(g => {
+        const cleanName = String(g.name || 'Goal').replace(/\|/g, ' ');
+        lines.push(`GOAL|${cleanName}|${g.price || 1000}|${g.deadline || addDaysISO(curDate, 30)}|${g.saved || 0}|${g.delayedDays || 0}`);
+      });
 
-      document.getElementById('goalMeta').innerHTML =
-        `<span>Buy Date: <strong>${s.deadline}</strong></span> • ` +
-        `<span><strong>${s.daysLeft}</strong> day${s.daysLeft === 1 ? '' : 's'} left</span> • ` +
-        `<span>Remaining Balance: <strong>${formatBaht(s.balance)}</strong></span> • ` +
-        `<span>Goal Price: <strong>${formatBaht(s.price)}</strong></span>`;
+      (data.history || []).forEach(h => {
+        lines.push(`HIST|${h.date}|${h.spent}|${h.limit}|${h.saved}|${h.overspent ? 1 : 0}`);
+      });
 
-      const badge = document.getElementById('statusBadge');
-      badge.className = `status-pill ${s.status}`;
-      badge.textContent = statusLabels[s.status] || s.status;
+      await fetch('/import', { method: 'POST', body: lines.join('\n') });
+      calYear = null;
+      calMonth = null;
+      loadAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
-      const delayPill = document.getElementById('delayPill');
-      if (s.delayedTotal > 0) {
-        delayPill.style.display = 'inline-block';
-        delayPill.textContent = `Delayed +${s.delayedTotal} day${s.delayedTotal === 1 ? '' : 's'} total`;
+    async function loadMockPreset(presetName) {
+      const today = getTodayISO();
+
+      if (presetName === 'chill_3goals') {
+        await sendImportObject({
+          mode: 'chill',
+          balance: 8500,
+          monthlyIncome: 25000,
+          savePct: 60,
+          currentDate: today,
+          spentToday: 220,
+          daysPassed: 4,
+          goals: [
+            { name: 'Sony WH-1000XM5', price: 8900, deadline: addDaysISO(today, 18), saved: 3400, delayedDays: 0 },
+            { name: '27" 4K Monitor', price: 12500, deadline: addDaysISO(today, 45), saved: 0, delayedDays: 0 },
+            { name: 'Tokyo Flight Ticket', price: 18000, deadline: addDaysISO(today, 75), saved: 0, delayedDays: 0 }
+          ],
+          history: [
+            { date: addDaysISO(today, -4), spent: 310, limit: 380, saved: 570, overspent: false },
+            { date: addDaysISO(today, -3), spent: 350, limit: 380, saved: 570, overspent: false },
+            { date: addDaysISO(today, -2), spent: 540, limit: 380, saved: 410, overspent: true },
+            { date: addDaysISO(today, -1), spent: 280, limit: 370, saved: 555, overspent: false }
+          ]
+        });
+      } else if (presetName === 'discipline_over') {
+        await sendImportObject({
+          mode: 'discipline',
+          balance: 6000,
+          monthlyIncome: 22000,
+          savePct: 65,
+          currentDate: today,
+          spentToday: 680,
+          daysPassed: 2,
+          goals: [
+            { name: 'iPad Air', price: 14500, deadline: addDaysISO(today, 24), saved: 2600, delayedDays: 0 },
+            { name: 'Mechanical Keyboard', price: 4200, deadline: addDaysISO(today, 40), saved: 0, delayedDays: 0 }
+          ],
+          history: [
+            { date: addDaysISO(today, -2), spent: 300, limit: 340, saved: 630, overspent: false },
+            { date: addDaysISO(today, -1), spent: 320, limit: 340, saved: 630, overspent: false }
+          ]
+        });
+      } else if (presetName === 'pre_payday') {
+        await sendImportObject({
+          mode: 'chill',
+          balance: 350,
+          monthlyIncome: 24000,
+          savePct: 60,
+          currentDate: today,
+          spentToday: 120,
+          daysPassed: 5,
+          goals: [
+            { name: 'Emergency Fund', price: 10000, deadline: addDaysISO(today, 35), saved: 4200, delayedDays: 1 },
+            { name: 'Running Shoes', price: 4800, deadline: addDaysISO(today, 55), saved: 0, delayedDays: 0 }
+          ],
+          history: [
+            { date: addDaysISO(today, -2), spent: 500, limit: 300, saved: 0, overspent: true },
+            { date: addDaysISO(today, -1), spent: 180, limit: 180, saved: 270, overspent: false }
+          ]
+        });
+      }
+    }
+
+    async function importCustomMockText() {
+      const raw = document.getElementById('customMockInput').value.trim();
+      if (!raw) {
+        alert("Paste JSON or pipe-formatted mock data first.");
+        return;
+      }
+      if (raw.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(raw);
+          await sendImportObject(parsed);
+        } catch (err) {
+          alert("Invalid JSON format: " + err.message);
+        }
       } else {
-        delayPill.style.display = 'none';
+        await fetch('/import', { method: 'POST', body: raw });
+        calYear = null;
+        calMonth = null;
+        loadAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function handleMockFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById('customMockInput').value = e.target.result;
+      };
+      reader.readAsText(file);
+    }
+
+    async function switchActiveMode(mode) {
+      await fetch('/setmode', { method: 'POST', body: mode });
+      loadAll();
+    }
+
+    async function applyKeepFundResplit(newSavePct) {
+      await fetch('/resplit', { method: 'POST', body: String(Math.max(MIN_SAVE_PCT, newSavePct)) });
+      loadAll();
+    }
+
+    async function moveGoal(idx, dir) {
+      await fetch('/movegoal', { method: 'POST', body: `${idx}|${dir}` });
+      loadAll();
+    }
+
+    async function deleteGoal(idx) {
+      await fetch('/delgoal', { method: 'POST', body: String(idx) });
+      loadAll();
+    }
+
+    async function addNewGoalToQueue() {
+      const name = document.getElementById('addGoalName').value.trim().replace(/\|/g, ' ');
+      const price = document.getElementById('addGoalPrice').value;
+      const dl = document.getElementById('addGoalDeadline').value;
+      if (!name || !price || !dl) {
+        alert("Please fill in goal name, price, and target date.");
+        return;
+      }
+      await fetch('/addgoal', { method: 'POST', body: `${name}|${price}|${dl}` });
+      document.getElementById('addGoalName').value = '';
+      document.getElementById('addGoalPrice').value = '';
+      document.getElementById('addGoalDeadline').value = '';
+      loadAll();
+    }
+
+    function changeCalMonth(delta) {
+      if (calYear === null || calMonth === null) return;
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+      else if (calMonth > 11) { calMonth = 0; calYear += 1; }
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const p = currentPlan;
+      if (!p) return;
+
+      document.getElementById('calendarCard').style.display = 'block';
+      document.getElementById('calMonthLabel').textContent = `${monthNames[calMonth]} ${calYear}`;
+
+      const grid = document.getElementById('calGrid');
+      grid.innerHTML = '';
+
+      const firstWeekday = new Date(calYear, calMonth, 1).getDay();
+      const daysInThisMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+      let maxDeadline = p.currentDate;
+      currentGoals.forEach(g => {
+        if (g.deadline > maxDeadline) maxDeadline = g.deadline;
+      });
+
+      for (let i = 0; i < firstWeekday; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'cal-cell empty';
+        grid.appendChild(empty);
       }
 
-      // Deadline Progress Bar
-      const timePct = totalDays > 0 ? Math.min(100, (s.daysPassed / totalDays) * 100) : 100;
-      const barEl = document.getElementById('timelineBar');
-      barEl.style.width = `${timePct}%`;
-      barEl.className = (s.daysLeft === 0) ? 'timeline-fill done' : 'timeline-fill';
+      for (let d = 1; d <= daysInThisMonth; d++) {
+        const mm = String(calMonth + 1).padStart(2, '0');
+        const dd = String(d).padStart(2, '0');
+        const dateStr = `${calYear}-${mm}-${dd}`;
 
-      document.getElementById('timelineHeadline').innerHTML = (s.daysLeft === 0)
-        ? `Day ${totalDays} of ${totalDays} <span>• Target date reached!</span>`
-        : `Day ${s.daysPassed} of ${totalDays} <span>• ${s.daysLeft} day${s.daysLeft === 1 ? '' : 's'} left until deadline</span>`;
-      document.getElementById('timelinePctText').textContent = `${timePct.toFixed(0)}%`;
-      document.getElementById('dailyPoolLegend').textContent = `Today's 100% Pool: ${formatBaht(s.daily100)} (${s.savePct}% Save / ${s.spendPct}% Spend)`;
-      document.getElementById('deadlineEndLegend').textContent = `Target Date: ${s.deadline}`;
+        const cell = document.createElement('div');
+        cell.className = 'cal-cell';
 
-      // 4 Metric Cards
-      document.getElementById('saveLabel').textContent = `Save / Day (${s.savePct}%)`;
-      document.getElementById('dailySaveDisplay').textContent = formatBaht(s.dailySave);
-      document.getElementById('saveSub').textContent = `Projected total: ${formatBaht(s.goalSaved + s.dailySave * s.daysLeft)}`;
+        const isToday = (dateStr === p.currentDate);
+        const matchingGoals = currentGoals.map((g, idx) => ({ ...g, idx })).filter(g => g.deadline === dateStr);
+        const isMonthEnd = (d === daysInThisMonth);
+        const hasPayday = (p.monthlyIncome > 0 && isMonthEnd && dateStr >= p.currentDate && dateStr < maxDeadline);
+        const hist = historyMap[dateStr];
 
-      document.getElementById('spendLabel').textContent = `Spend / Day (${s.spendPct}%)`;
-      document.getElementById('dailySpendDisplay').textContent = formatBaht(s.dailySpend);
-      document.getElementById('spendSub').textContent = `${s.spendPct}% of ${formatBaht(s.daily100)}`;
+        if (isToday) cell.classList.add('today');
+        if (matchingGoals.length > 0) cell.classList.add('deadline-cell');
+        if (hasPayday) cell.classList.add('payday-cell');
+        if (hist) cell.classList.add(hist.overspent ? 'past-over' : 'past-ok');
 
+        let badgesHtml = '';
+        if (hist) {
+          const cls = hist.overspent ? 'badge-spend-over' : 'badge-spend-ok';
+          const icon = hist.overspent ? 'Over' : 'Spent';
+          badgesHtml += `<div class="${cls}" title="Spent ${formatBaht(hist.spent)} / Limit ${formatBaht(hist.limit)}">${icon}: ${formatShortBaht(hist.spent)}</div>`;
+        } else if (isToday) {
+          const overToday = p.spentToday > p.effCap + 0.005;
+          const cls = overToday ? 'badge-spend-over' : 'badge-spend-ok';
+          badgesHtml += `<div class="${cls}">Spent: ${formatShortBaht(p.spentToday)}</div>`;
+        }
+
+        if (hasPayday) {
+          badgesHtml += `<div class="badge-salary" title="Month-End Salary: +${formatBaht(p.monthlyIncome)}">+${formatShortBaht(p.monthlyIncome)} Pay</div>`;
+        }
+
+        matchingGoals.forEach(g => {
+          badgesHtml += `<div class="badge-goal" title="Priority #${g.idx + 1}: ${g.name}">#${g.idx + 1} ${g.name}</div>`;
+        });
+
+        cell.innerHTML = `
+          <div class="cal-day-top">
+            <span class="cal-day-num">${d}</span>
+            ${isToday ? '<span class="cal-today-tag">TODAY</span>' : ''}
+          </div>
+          <div class="cal-badges">${badgesHtml}</div>
+        `;
+        grid.appendChild(cell);
+      }
+    }
+
+    async function loadAll() {
+      const [planRes, goalsRes, histRes] = await Promise.all([
+        fetch('/plan'),
+        fetch('/goals'),
+        fetch('/history')
+      ]);
+
+      const planText = (await planRes.text()).trim();
+      if (!planText) return;
+
+      const parts = planText.split('|');
+      if (parts.length < 20) return;
+
+      currentPlan = {
+        mode: parts[0],
+        balance: parseFloat(parts[1]),
+        monthlyIncome: parseFloat(parts[2]),
+        savePct: parseFloat(parts[3]),
+        currentDate: parts[4],
+        spentToday: parseFloat(parts[5]),
+        daysPassed: parseInt(parts[6]),
+        spendPct: parseFloat(parts[7]),
+        daysLeft: parseInt(parts[8]),
+        paydaysLeft: parseInt(parts[9]),
+        daily100: parseFloat(parts[10]),
+        dailySave: parseFloat(parts[11]),
+        dailySpend: parseFloat(parts[12]),
+        effCap: parseFloat(parts[13]),
+        leftToday: parseFloat(parts[14]),
+        reqSavePct: parseInt(parts[15]),
+        pendingDelay: parseInt(parts[16]),
+        previewDiscPct: parseInt(parts[17]),
+        spendCushion: parseFloat(parts[18]),
+        status: parts[19]
+      };
+
+      const goalsText = (await goalsRes.text()).trim();
+      currentGoals = [];
+      if (goalsText) {
+        goalsText.split('\n').forEach(line => {
+          const gp = line.trim().split('|');
+          if (gp.length >= 7) {
+            currentGoals.push({
+              name: gp[0],
+              price: parseFloat(gp[1]),
+              deadline: gp[2],
+              saved: parseFloat(gp[3]),
+              delayedDays: parseInt(gp[4]),
+              pendingDelay: parseInt(gp[5]),
+              status: gp[6]
+            });
+          }
+        });
+      }
+
+      const histText = (await histRes.text()).trim();
+      historyMap = {};
+      if (histText) {
+        histText.split('\n').forEach(line => {
+          const hp = line.trim().split('|');
+          if (hp.length === 5) {
+            historyMap[hp[0]] = {
+              spent: parseFloat(hp[1]),
+              limit: parseFloat(hp[2]),
+              saved: parseFloat(hp[3]),
+              overspent: parseInt(hp[4]) === 1
+            };
+          }
+        });
+      }
+
+      const p = currentPlan;
+      if (calYear === null || calMonth === null) {
+        const [cy, cm] = p.currentDate.split('-').map(Number);
+        calYear = cy;
+        calMonth = cm - 1;
+      }
+
+      document.getElementById('topModeBar').style.display = 'flex';
+      document.getElementById('pillChill').className = 'mode-pill-btn' + (p.mode === 'chill' ? ' active-chill' : '');
+      document.getElementById('pillDiscipline').className = 'mode-pill-btn' + (p.mode === 'discipline' ? ' active-discipline' : '');
+
+      const dashCard = document.getElementById('dashboard');
+      dashCard.style.display = 'block';
+      dashCard.className = (p.status === 'CANT_AFFORD') ? 'card impossible-mode' : 'card';
+
+      const badge = document.getElementById('statusBadge');
+      badge.className = `status-pill ${p.status}`;
+      badge.textContent = statusLabels[p.status] || p.status;
+
+      const paydayPill = document.getElementById('paydayPill');
+      if (p.monthlyIncome > 0) {
+        paydayPill.style.display = 'inline-block';
+        paydayPill.textContent = `${p.paydaysLeft} payday${p.paydaysLeft === 1 ? '' : 's'} left (${formatBaht(p.monthlyIncome)}/mo)`;
+      } else {
+        paydayPill.style.display = 'none';
+      }
+
+      const cushionPill = document.getElementById('cushionPill');
+      cushionPill.className = p.spendCushion < -0.005 ? 'cushion-pill danger' : 'cushion-pill';
+      cushionPill.textContent = `Spendable Cushion: ${formatBaht(p.spendCushion)}`;
+
+      document.getElementById('simDatePill').textContent = `Sim Date: ${p.currentDate} (${p.daysLeft}d left)`;
+
+      const futurePaydaySum = p.monthlyIncome * p.paydaysLeft;
+      const totalGoalsPrice = currentGoals.reduce((acc, g) => acc + g.price, 0);
+      const totalGoalsSaved = currentGoals.reduce((acc, g) => acc + g.saved, 0);
+
+      document.getElementById('walletMeta').innerHTML =
+        `<span>Cash On Hand: <strong style="color:${p.balance < 0 ? '#dc2626' : '#0f172a'}">${formatBaht(p.balance)}</strong></span> • ` +
+        (p.monthlyIncome > 0 ? `<span>Upcoming Salaries: <strong>+${formatBaht(futurePaydaySum)}</strong></span> • ` : '') +
+        `<span>Today's 100% Pool: <strong>${formatBaht(p.daily100)}</strong></span> • ` +
+        `<span>Total Goals: <strong>${formatBaht(totalGoalsSaved)} / ${formatBaht(totalGoalsPrice)}</strong></span>`;
+
+      document.getElementById('goalCountBadge').textContent = `${currentGoals.length} / 3 Goals`;
+      document.getElementById('quickAddGoalBox').style.display = (currentGoals.length < 3) ? 'block' : 'none';
+
+      const queueEl = document.getElementById('goalQueueList');
+      queueEl.innerHTML = '';
+      currentGoals.forEach((g, idx) => {
+        const pct = g.price > 0 ? Math.min(100, (g.saved / g.price) * 100) : 100;
+        const isFunded = g.status === 'FUNDED';
+        const isActive = g.status === 'ACTIVE' || g.status === 'OVERSPENT' || g.status === 'OVERDUE';
+
+        const itemDiv = document.createElement('div');
+        itemDiv.className = 'goal-item-card' + (isActive ? ' active-goal' : '') + (isFunded ? ' funded-goal' : '');
+        itemDiv.innerHTML = `
+          <div class="goal-item-top">
+            <div class="goal-item-left">
+              <span class="priority-badge">Priority #${idx + 1}</span>
+              <span class="goal-item-name">${g.name}</span>
+              <span class="goal-state-tag ${g.status}">${g.status}</span>
+              ${g.delayedDays > 0 ? `<span style="font-size:11px; font-weight:700; color:#d97706;">+${g.delayedDays}d delayed</span>` : ''}
+            </div>
+            <div class="goal-controls">
+              ${idx > 0 ? `<button type="button" class="mini-btn" onclick="moveGoal(${idx}, -1)" title="Move Up">↑</button>` : ''}
+              ${idx < currentGoals.length - 1 ? `<button type="button" class="mini-btn" onclick="moveGoal(${idx}, 1)" title="Move Down">↓</button>` : ''}
+              <button type="button" class="mini-btn del" onclick="deleteGoal(${idx})" title="Remove Goal">×</button>
+            </div>
+          </div>
+          <div class="goal-progress-track">
+            <div class="goal-progress-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="goal-item-bottom">
+            <span>Locked: <strong>${formatBaht(g.saved)}</strong> / ${formatBaht(g.price)} (${pct.toFixed(0)}%)</span>
+            <span>Target Buy Date: <strong>${g.deadline}</strong></span>
+          </div>
+        `;
+        queueEl.appendChild(itemDiv);
+      });
+
+      const activeGoal = currentGoals.find(g => g.status !== 'FUNDED');
+      document.getElementById('saveLabel').textContent = `Save / Day (${p.savePct}%)`;
+      document.getElementById('dailySaveDisplay').textContent = formatBaht(p.dailySave);
+      document.getElementById('saveSub').textContent = activeGoal ? `Funding #1: ${activeGoal.name}` : `All goals funded!`;
+
+      const spendMetricCard = document.getElementById('spendMetricCard');
+      spendMetricCard.className = p.effCap <= 0.005 ? 'metric amber' : 'metric green';
+      document.getElementById('spendLabel').textContent = `Spend / Day (${p.spendPct}%)`;
+      document.getElementById('dailySpendDisplay').textContent = formatBaht(p.effCap);
+      document.getElementById('spendSub').textContent = (p.effCap < p.dailySpend - 0.005)
+        ? `Capped by cash on hand (Plan: ${formatBaht(p.dailySpend)})`
+        : `${p.spendPct}% of ${formatBaht(p.daily100)}`;
+
+      const isOverToday = p.spentToday > p.effCap + 0.005;
       const spentCard = document.getElementById('spentTodayCard');
-      spentCard.className = (s.status === 'OVERSPENT_TODAY') ? 'metric red' : 'metric amber';
-      document.getElementById('spentTodayDisplay').textContent = formatBaht(s.spentToday);
+      spentCard.className = isOverToday ? 'metric red' : 'metric amber';
+      document.getElementById('spentTodayDisplay').textContent = formatBaht(p.spentToday);
       const leftEl = document.getElementById('leftTodayDisplay');
-      leftEl.textContent = s.leftToday >= 0
-        ? `Left today: ${formatBaht(s.leftToday)}`
-        : `Over bucket by ${formatBaht(Math.abs(s.leftToday))}`;
-      leftEl.style.color = s.leftToday < 0 ? '#dc2626' : '#64748b';
+      leftEl.textContent = p.leftToday >= 0
+        ? `Left today: ${formatBaht(p.leftToday)}`
+        : `Over limit by ${formatBaht(Math.abs(p.leftToday))}`;
+      leftEl.style.color = p.leftToday < 0 ? '#dc2626' : '#64748b';
 
-      document.getElementById('goalSavedDisplay').textContent = formatBaht(s.goalSaved);
-      document.getElementById('goalSavedSub').textContent = `Goal: ${formatBaht(s.price)}`;
+      document.getElementById('goalSavedDisplay').textContent = formatBaht(totalGoalsSaved);
+      document.getElementById('goalSavedSub').textContent = `Remaining: ${formatBaht(Math.max(0, totalGoalsPrice - totalGoalsSaved))}`;
 
-      // Banners & Next Day Button
       const alertHero = document.getElementById('alertHero');
       const alertTitle = document.getElementById('alertTitle');
       const alertReason = document.getElementById('alertReason');
@@ -809,93 +1672,152 @@
       readyHero.style.display = 'none';
       nextDayBtn.className = 'btn btn-nextday';
 
-      nextDayBtn.disabled = (s.daysLeft === 0);
-      if (s.daysLeft === 0) {
-        nextDayBtn.innerHTML = '<span>Target Date Reached!</span>';
-      } else if (s.status === 'OVERSPENT_TODAY') {
-        nextDayBtn.className = 'btn btn-nextday delay-warn';
-        nextDayBtn.innerHTML = `<span>Next Day → Review Delay (+${s.pendingDelay} Day${s.pendingDelay === 1 ? '' : 's'})</span>`;
+      nextDayBtn.disabled = (p.daysLeft === 0 || currentGoals.length === 0);
+      if (p.daysLeft === 0) {
+        nextDayBtn.innerHTML = '<span>Final Target Date Reached!</span>';
+      } else if (isOverToday) {
+        if (p.mode === 'discipline') {
+          nextDayBtn.className = 'btn btn-nextday discipline-warn';
+          nextDayBtn.innerHTML = `<span>Next Day (Discipline) → Shift to ${p.previewDiscPct}% Save / ${100 - p.previewDiscPct}% Spend${p.pendingDelay > 0 ? ` (+${p.pendingDelay}d)` : ''}</span>`;
+        } else {
+          nextDayBtn.className = 'btn btn-nextday delay-warn';
+          nextDayBtn.innerHTML = `<span>Next Day (Chill) → Review Delay (+${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'})</span>`;
+        }
       } else {
         nextDayBtn.innerHTML = '<span>Next Day → Review & Lock Today\'s Progress</span>';
       }
 
-      if (s.status === 'OVERSPENT_TODAY') {
+      if (p.status === 'CANT_AFFORD') {
         alertHero.style.display = 'block';
-        const delayedDate = addDaysISO(s.deadline, s.pendingDelay);
-        alertTitle.textContent = `Overspent Today — Deadline Will Delay by +${s.pendingDelay} Day${s.pendingDelay === 1 ? '' : 's'}`;
-        alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(s.dailySpend)}</strong> spend bucket by <strong>${formatBaht(Math.abs(s.leftToday))}</strong>. Clicking <strong>Next Day</strong> will push your target date from <strong>${s.deadline}</strong> to <strong>${delayedDate}</strong> and recalculate your daily 100% pool.`;
-      } else if (s.status === 'CANT_AFFORD') {
+        alertTitle.textContent = 'FAIL — Total Projected Cash Below Remaining Goal Price';
+        alertReason.innerHTML = `Your Spendable Cushion dropped below <strong>฿0.00</strong> (currently <strong>${formatBaht(p.spendCushion)}</strong>). Even if you spend <strong>฿0.00</strong> every remaining day and collect all upcoming month-end salaries, your remaining funds cannot cover the <strong>${formatBaht(totalGoalsPrice - totalGoalsSaved)}</strong> still needed for your goals.`;
+      } else if (isOverToday) {
         alertHero.style.display = 'block';
-        alertTitle.textContent = 'Impossible — Total Balance Is Lower Than Goal Price';
-        alertReason.innerHTML = `Your available funds (<strong>${formatBaht(s.balance + s.goalSaved)}</strong>) are <strong>${formatBaht(s.price - (s.balance + s.goalSaved))}</strong> short of <strong>${s.item}</strong> (${formatBaht(s.price)}). Even saving 100% every day cannot reach this goal.`;
-      } else if (s.status === 'SPLIT_TOO_LOW') {
+        if (p.mode === 'discipline') {
+          alertHero.className = 'alert-hero info-discipline';
+          const newSpendPct = 100 - p.previewDiscPct;
+          if (p.pendingDelay > 0) {
+            alertTitle.textContent = `Discipline Mode: Tightened to 100% Save / 0% Spend (฿0/day) + ${p.pendingDelay}d Delay`;
+            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Because even <strong>100% Save / 0% Spend (฿0.00/day)</strong> cannot hit the original date, tomorrow sets <strong>฿0.00/day</strong> spend and delays by <strong>+${p.pendingDelay}d</strong>. Your Spendable Cushion is still <strong>${formatBaht(p.spendCushion)}</strong> (not failed).`;
+          } else {
+            alertTitle.textContent = `Discipline Mode: Split Will Tighten to ${p.previewDiscPct}% Save / ${newSpendPct}% Spend`;
+            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Rolling to tomorrow keeps all deadlines locked and changes your split from <strong>${p.savePct}%/${p.spendPct}%</strong> to <strong>${p.previewDiscPct}% Save / ${newSpendPct}% Spend</strong>.`;
+          }
+        } else {
+          alertTitle.textContent = `Chill Mode: Overspent Today — Deadlines Will Delay by +${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'}`;
+          alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Rolling to tomorrow keeps your <strong>${formatBaht(totalGoalsSaved)}</strong> locked fund safe and pushes uncompleted goal deadlines back by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`;
+        }
+      } else if (p.status === 'PRE_PAYDAY_DEFICIT') {
+        alertHero.style.display = 'block';
+        alertHero.className = 'alert-hero recovery-state';
+        alertTitle.textContent = 'Pre-Payday Recovery Mode — ฿0.00 Spend Allowance Until Salary Lands';
+        alertReason.innerHTML = `Your tracked wallet is in deficit (<strong>${formatBaht(p.balance)}</strong>), so your safe spend allowance is <strong>฿0.00/day</strong> until your month-end salary arrives and clears the deficit. Not a fail — your Spendable Cushion is still <strong>${formatBaht(p.spendCushion)}</strong>.`;
+      } else if (p.status === 'ZERO_SPEND_RECOVERY') {
+        alertHero.style.display = 'block';
+        alertHero.className = 'alert-hero recovery-state';
+        alertTitle.textContent = '0-Spend Recovery Mode — ฿0.00 Spend Allowance Today (Not Failed)';
+        alertReason.innerHTML = `Your daily spend allowance is currently <strong>฿0.00</strong> (either 100% Save recovery or waiting for month-end salary). Your goals are still achievable as long as your Spendable Cushion (<strong>${formatBaht(p.spendCushion)}</strong>) stays at or above <strong>฿0.00</strong>.`;
+      } else if (p.status === 'SPLIT_TOO_LOW') {
         alertHero.style.display = 'block';
         alertHero.className = 'alert-hero warn-split';
-        const neededPct = Math.min(100, Math.ceil(s.reqSavePct));
-        alertTitle.textContent = `Save ${s.savePct}% Is Too Low to Reach ${formatBaht(s.price)}`;
-        alertReason.innerHTML = `Saving <strong>${s.savePct}%/day</strong> (${formatBaht(s.dailySave)}/day) only accumulates <strong>${formatBaht(s.goalSaved + s.dailySave * s.daysLeft)}</strong> by <strong>${s.deadline}</strong>. You need at least a <strong>${neededPct}% Save / ${100 - neededPct}% Spend</strong> split to reach <strong>${formatBaht(s.price)}</strong>.`;
-        fixSplitBtn.style.display = 'inline-block';
-        fixSplitBtn.textContent = `Switch to ${neededPct}% Save / ${100 - neededPct}% Spend`;
-        fixSplitBtn.onclick = () => applyNewSplit(s.item, s.balance + s.goalSaved, s.price, neededPct, s.deadline);
-      } else if (s.status === 'GOAL_REACHED') {
+        if (p.reqSavePct <= 100) {
+          alertTitle.textContent = `Save ${p.savePct}% Won't Hit All Deadlines — Need ${p.reqSavePct}% Save`;
+          alertReason.innerHTML = `Your locked goal funds (<strong>${formatBaht(totalGoalsSaved)}</strong>) stay completely safe! Switch to <strong>${p.reqSavePct}% Save / ${100 - p.reqSavePct}% Spend</strong> to fund all priority goals by their target dates.`;
+          fixSplitBtn.style.display = 'inline-block';
+          fixSplitBtn.textContent = `Keep Locked Funds & Switch to ${p.reqSavePct}% Save / ${100 - p.reqSavePct}% Spend`;
+          fixSplitBtn.onclick = () => applyKeepFundResplit(p.reqSavePct);
+        } else {
+          alertTitle.textContent = 'Deadlines Impossible Even at 100% Save — Extend Target Dates';
+          alertReason.innerHTML = `Even saving <strong>100%</strong> of your remaining daily pool cannot reach all goal prices before the current target dates. Extend your goal deadlines or switch to Chill Mode to delay.`;
+        }
+      } else if (p.status === 'LOW_CASH_PRE_PAYDAY') {
+        alertHero.style.display = 'block';
+        alertHero.className = 'alert-hero warn-split';
+        alertTitle.textContent = 'Waiting for Month-End Payday — Spend Capped at Cash On Hand';
+        alertReason.innerHTML = `Your theoretical daily spend is <strong>${formatBaht(p.dailySpend)}</strong>, but you only have <strong>${formatBaht(p.balance)}</strong> cash on hand until month-end payday arrives. Today's safe spend limit is capped at <strong>${formatBaht(p.effCap)}</strong>.`;
+      } else if (p.status === 'ALL_GOALS_FUNDED') {
         readyHero.style.display = 'block';
-        readyReason.innerHTML = `You reached <strong>${s.deadline}</strong> with <strong>${formatBaht(s.goalSaved + s.balance)}</strong>—you can buy <strong>${s.item}</strong> (${formatBaht(s.price)}) right now!`;
+        readyReason.innerHTML = `Every goal in your priority queue is 100% funded (<strong>${formatBaht(totalGoalsSaved)}</strong> locked)!`;
       }
+
+      renderCalendar();
     }
 
     function openNextDayConfirm() {
-      const s = currentPlanState;
-      if (!s || s.daysLeft === 0) return;
+      const p = currentPlan;
+      if (!p || p.daysLeft === 0) return;
 
-      const isOverspent = s.spentToday > s.dailySpend + 0.005;
-      const savedToday = Math.max(0, s.daily100 - s.spentToday);
-      const totalDeducted = isOverspent ? (s.spentToday + savedToday) : s.daily100;
-      const newBalance = Math.max(0, s.balance - totalDeducted);
-      const newGoalSaved = s.goalSaved + savedToday;
-      const delayAdded = isOverspent ? s.pendingDelay : 0;
-      const newDeadline = addDaysISO(s.deadline, delayAdded);
-      const newDaysLeft = (s.daysLeft - 1) + delayAdded;
+      const isOverspent = p.spentToday > p.effCap + 0.005;
+      const lockablePool = Math.min(Math.max(0, p.balance), p.daily100);
+      const savedToday = Math.max(0, lockablePool - p.spentToday);
+      let newBalance = p.balance - (p.spentToday + savedToday);
+      if (!isOverspent && newBalance < 0 && newBalance > -0.005) newBalance = 0;
 
-      document.getElementById('modalDayTag').textContent = `Day ${s.daysPassed + 1} Rollover`;
+      const tomorrowDate = addDaysISO(p.currentDate, 1);
+      let maxDl = p.currentDate;
+      currentGoals.forEach(g => { if (g.deadline > maxDl) maxDl = g.deadline; });
+      const tomorrowIsPayday = (p.monthlyIncome > 0 && isLastDayOfMonthISO(tomorrowDate) && tomorrowDate < maxDl);
+      if (tomorrowIsPayday) newBalance += p.monthlyIncome;
 
+      const activeGoal = currentGoals.find(g => g.status !== 'FUNDED');
+      document.getElementById('modalDayTag').textContent = `Day ${p.daysPassed + 1} (${p.mode.toUpperCase()})`;
+
+      const newDiscSpend = 100 - p.previewDiscPct;
       const listEl = document.getElementById('modalSummaryList');
       listEl.innerHTML = `
         <div class="summary-row">
-          <span>Today's 100% Daily Pool</span>
-          <strong>${formatBaht(s.daily100)}</strong>
-        </div>
-        <div class="summary-row ${isOverspent ? 'highlight-red' : ''}">
-          <span>Spent Today (Limit: ${formatBaht(s.dailySpend)})</span>
-          <strong>${formatBaht(s.spentToday)}</strong>
+          <span>Today's Spend (Safe Cap: ${formatBaht(p.effCap)})</span>
+          <strong>${formatBaht(p.spentToday)}</strong>
         </div>
         <div class="summary-row highlight-blue">
-          <span>Locking Into Goal Fund Today</span>
-          <strong>+${formatBaht(savedToday)}</strong>
+          <span>Adding to Priority Queue Today</span>
+          <strong>+${formatBaht(savedToday)} ${activeGoal ? `(→ #1 ${activeGoal.name})` : ''}</strong>
         </div>
+        ${(isOverspent && p.mode === 'discipline') ? `
+        <div class="summary-row highlight-purple">
+          <span>Tomorrow's Updated Split</span>
+          <strong>${p.previewDiscPct}% Save / ${newDiscSpend}% Spend</strong>
+        </div>` : ''}
+        ${tomorrowIsPayday ? `
+        <div class="summary-row highlight-green">
+          <span>Month-End Salary Deposit (${tomorrowDate})</span>
+          <strong>+${formatBaht(p.monthlyIncome)}</strong>
+        </div>` : ''}
         <div class="summary-row">
-          <span>New Locked Goal Fund Total</span>
-          <strong>${formatBaht(newGoalSaved)} / ${formatBaht(s.price)}</strong>
+          <span>Cash Balance Tomorrow (${tomorrowDate})</span>
+          <strong>${formatBaht(newBalance)}</strong>
         </div>
-        <div class="summary-row">
-          <span>Remaining Unallocated Balance</span>
-          <strong>${formatBaht(newBalance)} (${newDaysLeft} day${newDaysLeft === 1 ? '' : 's'} left)</strong>
+        <div class="summary-row ${p.spendCushion < 0 ? 'highlight-red' : ''}">
+          <span>Remaining Spendable Cushion</span>
+          <strong>${formatBaht(p.spendCushion)}</strong>
         </div>
       `;
 
       const noticeEl = document.getElementById('modalNotice');
       const confirmBtn = document.getElementById('confirmAdvanceBtn');
 
-      if (isOverspent) {
+      if (p.status === 'CANT_AFFORD') {
         noticeEl.className = 'modal-notice warn';
-        noticeEl.innerHTML = `<strong>Overspent by ${formatBaht(Math.abs(s.leftToday))}:</strong> Confirming will delay your target date by <strong>+${delayAdded} day${delayAdded === 1 ? '' : 's'}</strong> (from <strong>${s.deadline}</strong> to <strong>${newDeadline}</strong>) and recalculate tomorrow's daily split.`;
+        noticeEl.innerHTML = `<strong>Warning — Spendable Cushion Negative (${formatBaht(p.spendCushion)}):</strong> Even with ฿0.00 spend every remaining day and all future salaries, total remaining funds are below your remaining goal prices.`;
         confirmBtn.className = 'btn btn-confirm-danger';
-        confirmBtn.innerHTML = `Confirm Delay (+${delayAdded}d) & Next Day →`;
+        confirmBtn.innerHTML = `Confirm & Advance Anyway →`;
+      } else if (isOverspent) {
+        if (p.mode === 'discipline') {
+          noticeEl.className = 'modal-notice discipline';
+          noticeEl.innerHTML = p.pendingDelay > 0
+            ? `<strong>Discipline Mode (100% Save / 0% Spend + Delay):</strong> Overspending by <strong>${formatBaht(Math.abs(p.leftToday))}</strong> made the original deadline impossible even at ฿0.00/day spend. Tomorrow sets <strong>100% Save / 0% Spend</strong> and delays by <strong>+${p.pendingDelay}d</strong>.`
+            : `<strong>Discipline Mode Active:</strong> Because you overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, tomorrow's split tightens from <strong>${p.savePct}%/${p.spendPct}%</strong> to <strong>${p.previewDiscPct}% Save / ${newDiscSpend}% Spend</strong> so your deadlines stay locked.`;
+          confirmBtn.className = 'btn btn-confirm-discipline';
+          confirmBtn.innerHTML = `Confirm (${p.previewDiscPct}%/${newDiscSpend}%) & Next Day →`;
+        } else {
+          noticeEl.className = 'modal-notice warn';
+          noticeEl.innerHTML = `<strong>Chill Mode Active:</strong> Because you overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, your Save % stays at <strong>${p.savePct}%</strong> and uncompleted goal deadlines push forward by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`;
+          confirmBtn.className = 'btn btn-confirm-danger';
+          confirmBtn.innerHTML = `Confirm Delay (+${p.pendingDelay}d) & Next Day →`;
+        }
       } else {
-        const extraSaved = Math.max(0, s.dailySpend - s.spentToday);
         noticeEl.className = 'modal-notice';
-        noticeEl.innerHTML = extraSaved > 0.005
-          ? `<strong>Great discipline!</strong> You spent <strong>${formatBaht(extraSaved)}</strong> less than your daily allowance, so it rolls straight into your Goal Fund.`
-          : `<strong>Right on target!</strong> You stayed within your daily spend bucket. Target date remains <strong>${s.deadline}</strong>.`;
+        noticeEl.innerHTML = `<strong>On Track!</strong> Today's savings lock into your priority queue and your deadlines stay right on schedule.`;
         confirmBtn.className = 'btn';
         confirmBtn.innerHTML = `Confirm & Next Day →`;
       }
@@ -910,24 +1832,45 @@
     async function confirmAndAdvance() {
       closeConfirmModal();
       await fetch('/newday', { method: 'POST', body: 'next' });
-      loadPlan();
+      calYear = null;
+      calMonth = null;
+      loadAll();
     }
 
     async function saveSetup() {
-      const item = document.getElementById('item').value.trim().replace(/\|/g, ' ');
       const balance = document.getElementById('balance').value;
-      const price = document.getElementById('price').value;
-      const savePct = document.getElementById('savePct').value || '40';
-      const deadline = document.getElementById('deadline').value;
-
-      if (!item || !balance || !price || !deadline) {
-        alert("Please fill out all required fields.");
+      const monthlyIncome = document.getElementById('monthlyIncome').value || '0';
+      let savePct = parseFloat(document.getElementById('savePct').value);
+      if (isNaN(savePct) || savePct < MIN_SAVE_PCT) {
+        alert(`Minimum Daily Save % is ${MIN_SAVE_PCT}%.`);
+        document.getElementById('savePct').value = MIN_SAVE_PCT;
+        previewSplit();
         return;
       }
 
-      const payload = `${item}|${balance}|${price}|${savePct}|${deadline}`;
+      if (!balance) {
+        alert("Please enter your Current Cash On Hand.");
+        return;
+      }
+
+      const rows = Array.from(document.getElementById('setupGoalRows').children);
+      const goalTokens = [];
+      for (const row of rows) {
+        const name = row.querySelector('.sg-name').value.trim().replace(/\|/g, ' ');
+        const price = row.querySelector('.sg-price').value;
+        const dl = row.querySelector('.sg-deadline').value;
+        if (!name || !price || !dl) {
+          alert("Please fill out Name, Price, and Target Date for every goal row.");
+          return;
+        }
+        goalTokens.push(`${name}|${price}|${dl}`);
+      }
+
+      const payload = `${selectedSetupMode}|${balance}|${monthlyIncome}|${savePct}|${goalTokens.join('|')}`;
       await fetch('/setup', { method: 'POST', body: payload });
-      loadPlan();
+      calYear = null;
+      calMonth = null;
+      loadAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -936,15 +1879,16 @@
       if (!val) return;
       await fetch('/spend', { method: 'POST', body: val });
       document.getElementById('spendInput').value = '';
-      loadPlan();
+      loadAll();
     }
 
     async function quickSpend(amount) {
       await fetch('/spend', { method: 'POST', body: String(amount) });
-      loadPlan();
+      loadAll();
     }
 
-    loadPlan();
+    addSetupGoalRow();
+    loadAll();
   </script>
 </body>
 </html>
