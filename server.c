@@ -90,6 +90,43 @@ int count_paydays_before_deadline(const char *current_date, const char *deadline
     return count;
 }
 
+int get_days_to_next_payday(const char *current_date, const char *max_deadline) {
+    int cy, cm, cd;
+    if (sscanf(current_date, "%d-%d-%d", &cy, &cm, &cd) != 3) return 0;
+
+    int y = cy, m = cm;
+    int last_d = days_in_month(y, m);
+    if (cd >= last_d) {
+        m++;
+        if (m > 12) {
+            m = 1;
+            y++;
+        }
+        last_d = days_in_month(y, m);
+    }
+
+    char next_pay[32];
+    snprintf(next_pay, sizeof(next_pay), "%04d-%02d-%02d", y, m, last_d);
+
+    if (strcmp(next_pay, max_deadline) >= 0) {
+        return 0;
+    }
+    return count_days_between_dates(current_date, next_pay);
+}
+
+double compute_two_phase_daily_pool(double balance, double monthly_income,
+                                    const char *cur_date, const char *max_dl, int days_to_max) {
+    if (balance <= 0.0 || days_to_max <= 0) return 0.0;
+
+    if (monthly_income > 0.0) {
+        int days_to_pay = get_days_to_next_payday(cur_date, max_dl);
+        if (days_to_pay > 0) {
+            return balance / (double)days_to_pay;
+        }
+    }
+    return balance / (double)days_to_max;
+}
+
 void add_days_to_date(const char *date_str, int add_days, char *out_date, size_t out_size) {
     int y, m, d;
     if (sscanf(date_str, "%d-%d-%d", &y, &m, &d) != 3) {
@@ -120,17 +157,21 @@ void clear_history() {
     if (f) fclose(f);
 }
 
-void send_response(SOCKET client_socket, const char *content_type, const char *body) {
+void send_response_status(SOCKET client_socket, const char *status_line, const char *content_type, const char *body) {
     char header[512];
     snprintf(header, sizeof(header),
-             "HTTP/1.1 200 OK\r\n"
+             "HTTP/1.1 %s\r\n"
              "Content-Type: %s; charset=UTF-8\r\n"
              "Content-Length: %zu\r\n"
              "Cache-Control: no-store\r\n"
              "Connection: close\r\n\r\n",
-             content_type, strlen(body));
+             status_line, content_type, strlen(body));
     send(client_socket, header, (int)strlen(header), 0);
     send(client_socket, body, (int)strlen(body), 0);
+}
+
+void send_response(SOCKET client_socket, const char *content_type, const char *body) {
+    send_response_status(client_socket, "200 OK", content_type, body);
 }
 
 char* read_file(const char *filename) {
@@ -254,10 +295,7 @@ int can_fund_goals_on_schedule(const PlanState *st, const char *sim_start_date,
 
     for (int step = 0; step < total_sim_days; step++) {
         int days_to_max = total_sim_days - step;
-        int paydays = count_paydays_before_deadline(cur, max_dl);
-        double proj_cash = bal + (st->monthly_income * (double)paydays);
-        double daily_100 = (days_to_max > 0) ? (proj_cash / (double)days_to_max) : proj_cash;
-        if (daily_100 < 0.0) daily_100 = 0.0;
+        double daily_100 = compute_two_phase_daily_pool(bal, st->monthly_income, cur, max_dl, days_to_max);
 
         double lockable = (bal < daily_100) ? ((bal > 0.0) ? bal : 0.0) : daily_100;
         double daily_save = lockable * (test_save_pct / 100.0);
@@ -275,7 +313,7 @@ int can_fund_goals_on_schedule(const PlanState *st, const char *sim_start_date,
         double actual_saved = daily_save - rem_save;
         if (lockable > 0.0) {
             bal -= (daily_spend + actual_saved);
-            if (bal < 0.0) bal = 0.0;
+            if (bal < 0.0 && bal > -0.005) bal = 0.0;
         }
 
         char next_d[32];
@@ -363,31 +401,31 @@ void compute_daily_metrics(const PlanState *st, double *out_daily_100, double *o
                            double *out_daily_spend, double *out_eff_cap, int *out_days_left,
                            int *out_paydays_left, int *out_req_save_pct, int *out_pending_delay,
                            int *out_preview_disc_pct, double *out_spend_cushion,
-                           char *out_overall_status, size_t status_size) {
+                           int *out_days_to_payday, char *out_overall_status, size_t status_size) {
     char max_dl[32];
     get_latest_deadline(st, max_dl, sizeof(max_dl));
 
     int days_left = count_days_between_dates(st->current_date, max_dl);
     int paydays_left = (days_left > 0) ? count_paydays_before_deadline(st->current_date, max_dl) : 0;
+    int days_to_payday = (days_left > 0 && st->monthly_income > 0.0) ? get_days_to_next_payday(st->current_date, max_dl) : 0;
+
     double future_income = st->monthly_income * (double)paydays_left;
     double proj_cash = st->balance + future_income;
 
-    double daily_100 = (days_left > 0) ? (proj_cash / (double)days_left) : proj_cash;
-    if (daily_100 < 0.0) daily_100 = 0.0;
+    double daily_100 = compute_two_phase_daily_pool(st->balance, st->monthly_income, st->current_date, max_dl, days_left);
 
     double daily_save = daily_100 * (st->save_pct / 100.0);
     double daily_spend = daily_100 * ((100.0 - st->save_pct) / 100.0);
 
     double eff_cap = daily_spend;
-    int cash_starved = 0;
     if (days_left > 0 && st->balance < daily_spend - 0.005) {
         eff_cap = (st->balance > 0.0) ? st->balance : 0.0;
-        cash_starved = 1;
     }
 
     double cur_saved[MAX_GOALS];
     const char *dl_ptrs[MAX_GOALS];
     int all_funded = (st->goal_count > 0);
+    int all_ready_to_buy = (st->goal_count > 0);
     double total_goal_needed = 0.0;
 
     for (int i = 0; i < st->goal_count; i++) {
@@ -395,7 +433,10 @@ void compute_daily_metrics(const PlanState *st, double *out_daily_100, double *o
         dl_ptrs[i] = st->goals[i].deadline;
         if (cur_saved[i] + 0.005 < st->goals[i].price) {
             all_funded = 0;
+            all_ready_to_buy = 0;
             total_goal_needed += (st->goals[i].price - cur_saved[i]);
+        } else if (strcmp(st->current_date, st->goals[i].deadline) < 0) {
+            all_ready_to_buy = 0; // Funded early — still waiting for deadline day to arrive
         }
     }
 
@@ -455,8 +496,10 @@ void compute_daily_metrics(const PlanState *st, double *out_daily_100, double *o
     const char *status = "ON_TRACK";
     if (st->goal_count == 0) {
         status = "NO_GOALS";
-    } else if (all_funded) {
+    } else if (all_ready_to_buy) {
         status = "ALL_GOALS_FUNDED";
+    } else if (all_funded) {
+        status = "WAITING_DEADLINE";
     } else if (days_left == 0) {
         status = "DEADLINE_PASSED";
     } else if (spend_cushion < -0.005) {
@@ -469,8 +512,8 @@ void compute_daily_metrics(const PlanState *st, double *out_daily_100, double *o
         status = "ZERO_SPEND_RECOVERY";
     } else if (req_save_pct > (int)ceil(st->save_pct)) {
         status = "SPLIT_TOO_LOW";
-    } else if (cash_starved) {
-        status = "LOW_CASH_PRE_PAYDAY";
+    } else if (days_to_payday > 0) {
+        status = "PRE_PAYDAY_SURVIVAL";
     }
 
     *out_daily_100 = daily_100;
@@ -483,6 +526,7 @@ void compute_daily_metrics(const PlanState *st, double *out_daily_100, double *o
     *out_pending_delay = pending_delay;
     *out_preview_disc_pct = preview_disc_pct;
     *out_spend_cushion = spend_cushion;
+    *out_days_to_payday = days_to_payday;
     snprintf(out_overall_status, status_size, "%s", status);
 }
 
@@ -491,23 +535,25 @@ void save_state(PlanState *st) {
     if (st->save_pct > 100.0) st->save_pct = 100.0;
 
     double daily_100, daily_save, daily_spend, eff_cap, spend_cushion;
-    int days_left, paydays_left, req_save_pct, pending_delay, preview_disc_pct;
+    int days_left, paydays_left, req_save_pct, pending_delay, preview_disc_pct, days_to_payday;
     char overall_status[64];
 
     compute_daily_metrics(st, &daily_100, &daily_save, &daily_spend, &eff_cap,
                           &days_left, &paydays_left, &req_save_pct, &pending_delay,
-                          &preview_disc_pct, &spend_cushion, overall_status, sizeof(overall_status));
+                          &preview_disc_pct, &spend_cushion, &days_to_payday,
+                          overall_status, sizeof(overall_status));
 
     double spend_pct = 100.0 - st->save_pct;
     double left_today = eff_cap - st->spent_today;
 
     FILE *fp = fopen("plan.txt", "w");
     if (fp) {
-        fprintf(fp, "%s|%.2f|%.2f|%.1f|%s|%.2f|%d|%.1f|%d|%d|%.2f|%.2f|%.2f|%.2f|%.2f|%d|%d|%d|%.2f|%s\n",
+        fprintf(fp, "%s|%.2f|%.2f|%.1f|%s|%.2f|%d|%.1f|%d|%d|%.2f|%.2f|%.2f|%.2f|%.2f|%d|%d|%d|%.2f|%d|%s\n",
                 st->mode, st->balance, st->monthly_income, st->save_pct, st->current_date,
                 st->spent_today, st->days_passed, spend_pct, days_left, paydays_left,
                 daily_100, daily_save, daily_spend, eff_cap, left_today,
-                req_save_pct, pending_delay, preview_disc_pct, spend_cushion, overall_status);
+                req_save_pct, pending_delay, preview_disc_pct, spend_cushion,
+                days_to_payday, overall_status);
         fclose(fp);
     }
 
@@ -519,8 +565,13 @@ void save_state(PlanState *st) {
             int g_days = count_days_between_dates(st->current_date, g->deadline);
             if (g->saved + 0.005 >= g->price) {
                 g->saved = g->price;
-                strcpy(g->status, "FUNDED");
                 g->pending_delay = 0;
+                // Wait until deadline day arrives before buying
+                if (strcmp(st->current_date, g->deadline) >= 0) {
+                    strcpy(g->status, "BUY_NOW");
+                } else {
+                    strcpy(g->status, "WAIT_DEADLINE");
+                }
             } else if (!active_found) {
                 active_found = 1;
                 g->pending_delay = pending_delay;
@@ -560,7 +611,7 @@ int main() {
     }
 
     listen(server_fd, 5);
-    printf("PocketGoal (60% Min Save + Mock Data + 3-Goal Queue) running at http://localhost:%d\n", PORT);
+    printf("PocketGoal running at http://localhost:%d\n", PORT);
 
     while (1) {
         client_socket = accept(server_fd, (struct sockaddr *)&address, &addrlen);
@@ -611,11 +662,18 @@ int main() {
                 snprintf(st.current_date, sizeof(st.current_date), "%04d-%02d-%02d",
                          t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
 
+                int invalid_past_date = 0;
                 while (st.goal_count < MAX_GOALS) {
                     char *gname = strtok(NULL, "|");
                     char *gprice = strtok(NULL, "|");
                     char *gdl = strtok(NULL, "|\r\n");
                     if (!gname || !gprice || !gdl) break;
+
+                    // Reject dates that have already passed
+                    if (strcmp(gdl, st.current_date) < 0) {
+                        invalid_past_date = 1;
+                        break;
+                    }
 
                     Goal *g = &st.goals[st.goal_count];
                     snprintf(g->name, sizeof(g->name), "%s", gname);
@@ -625,6 +683,12 @@ int main() {
                     g->delayed_days = 0;
                     g->pending_delay = 0;
                     st.goal_count++;
+                }
+
+                if (invalid_past_date) {
+                    send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_PAST_DATE");
+                    closesocket(client_socket);
+                    continue;
                 }
 
                 clear_history();
@@ -646,6 +710,7 @@ int main() {
                 char *saveptr = NULL;
                 char *line = strtok_s(body, "\r\n", &saveptr);
                 int first_line = 1;
+                int invalid_past_date = 0;
 
                 while (line != NULL) {
                     if (first_line) {
@@ -658,6 +723,10 @@ int main() {
                         Goal *g = &st.goals[st.goal_count];
                         if (sscanf(line + 5, "%127[^|]|%lf|%31[^|]|%lf|%d",
                                    g->name, &g->price, g->deadline, &g->saved, &g->delayed_days) >= 4) {
+                            if (strcmp(g->deadline, st.current_date) < 0) {
+                                invalid_past_date = 1;
+                                break;
+                            }
                             g->pending_delay = 0;
                             st.goal_count++;
                         }
@@ -673,6 +742,12 @@ int main() {
                     line = strtok_s(NULL, "\r\n", &saveptr);
                 }
 
+                if (invalid_past_date) {
+                    send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_PAST_DATE");
+                    closesocket(client_socket);
+                    continue;
+                }
+
                 save_state(&st);
             }
             send_response(client_socket, "text/plain", "OK");
@@ -685,6 +760,11 @@ int main() {
                 char name[128], dl[32];
                 double price;
                 if (sscanf(body, "%127[^|]|%lf|%31s", name, &price, dl) == 3) {
+                    if (strcmp(dl, st.current_date) < 0) {
+                        send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_PAST_DATE");
+                        closesocket(client_socket);
+                        continue;
+                    }
                     Goal *g = &st.goals[st.goal_count];
                     snprintf(g->name, sizeof(g->name), "%s", name);
                     g->price = price;
@@ -768,12 +848,13 @@ int main() {
             PlanState st;
             if (load_state(&st) && st.goal_count > 0) {
                 double daily_100, daily_save, daily_spend, eff_cap, spend_cushion;
-                int days_left, paydays_left, req_save_pct, pending_delay, preview_disc_pct;
+                int days_left, paydays_left, req_save_pct, pending_delay, preview_disc_pct, days_to_payday;
                 char overall_status[64];
 
                 compute_daily_metrics(&st, &daily_100, &daily_save, &daily_spend, &eff_cap,
                                       &days_left, &paydays_left, &req_save_pct, &pending_delay,
-                                      &preview_disc_pct, &spend_cushion, overall_status, sizeof(overall_status));
+                                      &preview_disc_pct, &spend_cushion, &days_to_payday,
+                                      overall_status, sizeof(overall_status));
 
                 if (days_left > 0) {
                     int overspent_flag = (st.spent_today > eff_cap + 0.005) ? 1 : 0;

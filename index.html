@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PocketGoal — 3-Goal Priority Queue & Chill/Discipline Split</title>
+  <title>PocketGoal — Two-Phase Pre-Payday Survival & Deadline Hold</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -126,6 +126,9 @@
     .alert-hero.recovery-state {
       background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
     }
+    .alert-hero.phase1-survival {
+      background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+    }
     .alert-hero-header {
       display: flex;
       align-items: center;
@@ -173,8 +176,11 @@
       margin-bottom: 18px;
       display: none;
     }
+    .ready-hero.waiting-hold {
+      background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+    }
     .ready-hero-title { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
-    .ready-hero p { margin: 0; font-size: 13px; color: #d1fae5; }
+    .ready-hero p { margin: 0; font-size: 13px; color: rgba(255,255,255,0.92); }
 
     .badge-row {
       display: flex;
@@ -200,8 +206,8 @@
       border-radius: 50%;
       background: currentColor;
     }
-    .ON_TRACK { background: var(--blue-bg); color: var(--blue); }
-    .SPLIT_TOO_LOW, .LOW_CASH_PRE_PAYDAY, .ZERO_SPEND_RECOVERY, .PRE_PAYDAY_DEFICIT { background: var(--amber-bg); color: var(--amber); }
+    .ON_TRACK, .PRE_PAYDAY_SURVIVAL, .WAITING_DEADLINE { background: var(--blue-bg); color: var(--blue); }
+    .SPLIT_TOO_LOW, .ZERO_SPEND_RECOVERY, .PRE_PAYDAY_DEFICIT { background: var(--amber-bg); color: var(--amber); }
     .ALL_GOALS_FUNDED { background: var(--green-bg); color: var(--green); }
     .CANT_AFFORD, .OVERSPENT_TODAY, .DEADLINE_PASSED { background: var(--red-bg); color: var(--red); }
 
@@ -279,6 +285,10 @@
       border: 2px solid var(--blue);
       box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
     }
+    .goal-item-card.wait-goal {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
     .goal-item-card.funded-goal {
       background: #f0fdf4;
       border-color: #86efac;
@@ -305,7 +315,7 @@
       background: #1e293b;
       color: white;
     }
-    .active-goal .priority-badge { background: var(--blue); }
+    .active-goal .priority-badge, .wait-goal .priority-badge { background: var(--blue); }
     .funded-goal .priority-badge { background: var(--green); }
 
     .goal-item-name {
@@ -321,8 +331,8 @@
       background: #e2e8f0;
       color: #475569;
     }
-    .goal-state-tag.ACTIVE { background: var(--blue-bg); color: var(--blue); }
-    .goal-state-tag.FUNDED { background: var(--green-bg); color: var(--green); }
+    .goal-state-tag.ACTIVE, .goal-state-tag.WAIT_DEADLINE { background: var(--blue-bg); color: var(--blue); }
+    .goal-state-tag.BUY_NOW { background: var(--green-bg); color: var(--green); }
     .goal-state-tag.OVERSPENT, .goal-state-tag.OVERDUE { background: var(--red-bg); color: var(--red); }
 
     .goal-controls {
@@ -903,7 +913,7 @@
       </div>
 
       <div class="ready-hero" id="readyHero">
-        <div class="ready-hero-title">All Priority Goals 100% Funded!</div>
+        <div class="ready-hero-title" id="readyTitle">All Priority Goals Ready on Deadline!</div>
         <p id="readyReason"></p>
       </div>
 
@@ -918,14 +928,14 @@
 
       <!-- 3-GOAL PRIORITY QUEUE -->
       <div class="goals-section-header">
-        <span class="goals-section-title">Priority Goal Queue (Max 3 • Funded #1 → #2 → #3)</span>
+        <span class="goals-section-title">Priority Goal Queue (Hold Until Deadline Day to Buy)</span>
         <span style="font-size:12px; font-weight:700; color:var(--muted);" id="goalCountBadge">0 / 3 Goals</span>
       </div>
       <div class="goal-queue-list" id="goalQueueList"></div>
 
       <!-- Quick Add Goal when < 3 goals -->
       <div class="quick-add-goal-box" id="quickAddGoalBox">
-        <div style="font-size:12.5px; font-weight:700; color:#334155;">+ Add Another Goal to Queue (Remaining Slot)</div>
+        <div style="font-size:12.5px; font-weight:700; color:#334155;">+ Add Another Goal to Queue (Today or Future Date Only)</div>
         <div class="quick-add-row">
           <input type="text" id="addGoalName" placeholder="Goal item name..." />
           <input type="number" id="addGoalPrice" placeholder="Price (฿)" step="0.01" />
@@ -998,7 +1008,7 @@
         <span class="legend-item"><span class="dot" style="background:#16a34a;"></span> Within Budget</span>
         <span class="legend-item"><span class="dot" style="background:#dc2626;"></span> Overspent</span>
         <span class="legend-item"><span class="dot" style="background:#059669;"></span> Month-End Salary</span>
-        <span class="legend-item"><span class="dot" style="background:#7c3aed;"></span> Goal Target Date</span>
+        <span class="legend-item"><span class="dot" style="background:#7c3aed;"></span> Goal Buy Date</span>
       </div>
 
       <div class="cal-weekdays">
@@ -1031,20 +1041,20 @@
         </button>
 
         <button type="button" class="mock-preset-btn" onclick="loadMockPreset('pre_payday')">
-          <strong>3. Pre-Payday Low Cash</strong>
-          <span>฿350 cash left before month-end ฿24k salary arrives</span>
+          <strong>3. Pre-Payday Survival</strong>
+          <span>฿1,000 cash left before month-end ฿25k salary arrives</span>
         </button>
       </div>
 
       <div class="mock-box" id="customMockBox" style="display:none; margin-bottom:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-          <strong style="font-size:12.5px;">Custom Mock Data (JSON or Pipe Format • Min 60% Save)</strong>
+          <strong style="font-size:12.5px;">Custom Mock Data (JSON or Pipe Format • Future/Today Dates Only)</strong>
           <label class="mini-btn" style="cursor:pointer;">
             Upload .json / .txt
             <input type="file" accept=".json,.txt" style="display:none;" onchange="handleMockFileUpload(event)" />
           </label>
         </div>
-        <textarea class="mock-textarea" id="customMockInput" placeholder='{"mode":"chill","balance":8500,"monthlyIncome":25000,"savePct":60,"currentDate":"2026-12-11","spentToday":300,"daysPassed":3,"goals":[{"name":"AirPods Pro","price":6500,"deadline":"2026-12-25","saved":1800,"delayedDays":0}],"history":[]}'></textarea>
+        <textarea class="mock-textarea" id="customMockInput" placeholder='{"mode":"chill","balance":1000,"monthlyIncome":25000,"savePct":60,"currentDate":"2026-12-12","spentToday":0,"daysPassed":0,"goals":[{"name":"AirPods Pro","price":6500,"deadline":"2027-01-15","saved":0,"delayedDays":0}],"history":[]}'></textarea>
         <button type="button" class="btn" style="margin-top:8px; width:100%;" onclick="importCustomMockText()">
           Import Custom Mock Data
         </button>
@@ -1101,11 +1111,11 @@
 
       <div class="setup-goals-wrapper">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <strong style="font-size:14px;">3. Priority Goal Queue (Up to 3 Items)</strong>
+          <strong style="font-size:14px;">3. Priority Goal Queue (Up to 3 Items • Today or Future Dates Only)</strong>
           <button type="button" class="mini-btn" id="setupAddRowBtn" onclick="addSetupGoalRow()">+ Add Goal Slot</button>
         </div>
         <div style="font-size:12px; color:var(--muted); margin-top:3px;">
-          100% of your daily Save bucket funds Priority #1 first, then automatically rolls over to Priority #2 and #3.
+          Funds lock into Priority #1 → #2 → #3 and stay held until each goal's deadline day arrives to buy.
         </div>
         <div id="setupGoalRows"></div>
       </div>
@@ -1146,15 +1156,25 @@
 
     const statusLabels = {
       ON_TRACK: "ON TRACK — SPLIT HITS ALL GOALS",
+      PRE_PAYDAY_SURVIVAL: "PHASE 1: SURVIVING UNTIL PAYDAY",
       SPLIT_TOO_LOW: "SAVE % TOO LOW FOR DEADLINES",
-      ALL_GOALS_FUNDED: "ALL GOALS 100% FUNDED!",
+      WAITING_DEADLINE: "100% FUNDED — HOLDING UNTIL DEADLINE DAY",
+      ALL_GOALS_FUNDED: "ALL GOALS READY TO BUY ON DEADLINE!",
       CANT_AFFORD: "FAILED — SPENDABLE CUSHION BELOW ฿0",
       OVERSPENT_TODAY: "OVERSPENT TODAY",
       PRE_PAYDAY_DEFICIT: "PRE-PAYDAY RECOVERY — ฿0 SPEND UNTIL PAYDAY",
       ZERO_SPEND_RECOVERY: "0-SPEND RECOVERY — ฿0 ALLOWANCE TODAY",
-      LOW_CASH_PRE_PAYDAY: "LOW CASH — SPEND CAPPED UNTIL PAYDAY",
       DEADLINE_PASSED: "DEADLINE REACHED",
       NO_GOALS: "NO GOALS IN QUEUE"
+    };
+
+    const goalTagLabels = {
+      ACTIVE: "ACTIVE",
+      QUEUED: "QUEUED",
+      WAIT_DEADLINE: "HOLD TIL DEADLINE",
+      BUY_NOW: "BUY NOW (DEADLINE)",
+      OVERSPENT: "OVERSPENT",
+      OVERDUE: "OVERDUE"
     };
 
     const monthNames = [
@@ -1210,6 +1230,7 @@
       const container = document.getElementById('setupGoalRows');
       if (container.children.length >= 3) return;
 
+      const today = getTodayISO();
       const idx = container.children.length + 1;
       const row = document.createElement('div');
       row.className = 'setup-goal-row';
@@ -1217,7 +1238,7 @@
         <span class="priority-badge">#${idx}</span>
         <input type="text" class="sg-name" placeholder="Goal #${idx} item name..." value="${name}" />
         <input type="number" class="sg-price" placeholder="Price (\u0E3F)" step="0.01" value="${price}" />
-        <input type="date" class="sg-deadline" value="${deadline}" />
+        <input type="date" class="sg-deadline" min="${today}" value="${deadline}" />
         <button type="button" class="mini-btn del" onclick="removeSetupGoalRow(this)">×</button>
       `;
       container.appendChild(row);
@@ -1250,11 +1271,20 @@
       const curDate = data.currentDate || getTodayISO();
       const clampedSave = Math.max(MIN_SAVE_PCT, Math.min(100, parseFloat(data.savePct ?? MIN_SAVE_PCT)));
 
+      const goalsList = (data.goals || []).slice(0, 3);
+      for (const g of goalsList) {
+        const dl = g.deadline || addDaysISO(curDate, 30);
+        if (dl < curDate) {
+          alert(`Cannot import goal "${g.name}": deadline (${dl}) has already passed current date (${curDate}).`);
+          return;
+        }
+      }
+
       lines.push(
         `${data.mode || 'chill'}|${data.balance ?? 5000}|${data.monthlyIncome ?? 0}|${clampedSave}|${curDate}|${data.spentToday ?? 0}|${data.daysPassed ?? 0}`
       );
 
-      (data.goals || []).slice(0, 3).forEach(g => {
+      goalsList.forEach(g => {
         const cleanName = String(g.name || 'Goal').replace(/\|/g, ' ');
         lines.push(`GOAL|${cleanName}|${g.price || 1000}|${g.deadline || addDaysISO(curDate, 30)}|${g.saved || 0}|${g.delayedDays || 0}`);
       });
@@ -1263,7 +1293,11 @@
         lines.push(`HIST|${h.date}|${h.spent}|${h.limit}|${h.saved}|${h.overspent ? 1 : 0}`);
       });
 
-      await fetch('/import', { method: 'POST', body: lines.join('\n') });
+      const res = await fetch('/import', { method: 'POST', body: lines.join('\n') });
+      if (!res.ok) {
+        alert("Import rejected: one or more target dates have already passed.");
+        return;
+      }
       calYear = null;
       calMonth = null;
       loadAll();
@@ -1280,18 +1314,18 @@
           monthlyIncome: 25000,
           savePct: 60,
           currentDate: today,
-          spentToday: 220,
+          spentToday: 120,
           daysPassed: 4,
           goals: [
-            { name: 'Sony WH-1000XM5', price: 8900, deadline: addDaysISO(today, 18), saved: 3400, delayedDays: 0 },
-            { name: '27" 4K Monitor', price: 12500, deadline: addDaysISO(today, 45), saved: 0, delayedDays: 0 },
-            { name: 'Tokyo Flight Ticket', price: 18000, deadline: addDaysISO(today, 75), saved: 0, delayedDays: 0 }
+            { name: 'Sony WH-1000XM5', price: 8900, deadline: addDaysISO(today, 25), saved: 3400, delayedDays: 0 },
+            { name: '27" 4K Monitor', price: 12500, deadline: addDaysISO(today, 50), saved: 0, delayedDays: 0 },
+            { name: 'Tokyo Flight Ticket', price: 18000, deadline: addDaysISO(today, 80), saved: 0, delayedDays: 0 }
           ],
           history: [
-            { date: addDaysISO(today, -4), spent: 310, limit: 380, saved: 570, overspent: false },
-            { date: addDaysISO(today, -3), spent: 350, limit: 380, saved: 570, overspent: false },
-            { date: addDaysISO(today, -2), spent: 540, limit: 380, saved: 410, overspent: true },
-            { date: addDaysISO(today, -1), spent: 280, limit: 370, saved: 555, overspent: false }
+            { date: addDaysISO(today, -4), spent: 180, limit: 220, saved: 330, overspent: false },
+            { date: addDaysISO(today, -3), spent: 200, limit: 220, saved: 330, overspent: false },
+            { date: addDaysISO(today, -2), spent: 340, limit: 220, saved: 210, overspent: true },
+            { date: addDaysISO(today, -1), spent: 160, limit: 210, saved: 315, overspent: false }
           ]
         });
       } else if (presetName === 'discipline_over') {
@@ -1301,33 +1335,33 @@
           monthlyIncome: 22000,
           savePct: 65,
           currentDate: today,
-          spentToday: 680,
+          spentToday: 380,
           daysPassed: 2,
           goals: [
-            { name: 'iPad Air', price: 14500, deadline: addDaysISO(today, 24), saved: 2600, delayedDays: 0 },
-            { name: 'Mechanical Keyboard', price: 4200, deadline: addDaysISO(today, 40), saved: 0, delayedDays: 0 }
+            { name: 'iPad Air', price: 14500, deadline: addDaysISO(today, 28), saved: 2600, delayedDays: 0 },
+            { name: 'Mechanical Keyboard', price: 4200, deadline: addDaysISO(today, 45), saved: 0, delayedDays: 0 }
           ],
           history: [
-            { date: addDaysISO(today, -2), spent: 300, limit: 340, saved: 630, overspent: false },
-            { date: addDaysISO(today, -1), spent: 320, limit: 340, saved: 630, overspent: false }
+            { date: addDaysISO(today, -2), spent: 110, limit: 130, saved: 240, overspent: false },
+            { date: addDaysISO(today, -1), spent: 120, limit: 130, saved: 240, overspent: false }
           ]
         });
       } else if (presetName === 'pre_payday') {
         await sendImportObject({
           mode: 'chill',
-          balance: 350,
-          monthlyIncome: 24000,
+          balance: 1000,
+          monthlyIncome: 25000,
           savePct: 60,
           currentDate: today,
-          spentToday: 120,
-          daysPassed: 5,
+          spentToday: 0,
+          daysPassed: 3,
           goals: [
-            { name: 'Emergency Fund', price: 10000, deadline: addDaysISO(today, 35), saved: 4200, delayedDays: 1 },
+            { name: 'Emergency Fund', price: 10000, deadline: addDaysISO(today, 35), saved: 2200, delayedDays: 0 },
             { name: 'Running Shoes', price: 4800, deadline: addDaysISO(today, 55), saved: 0, delayedDays: 0 }
           ],
           history: [
-            { date: addDaysISO(today, -2), spent: 500, limit: 300, saved: 0, overspent: true },
-            { date: addDaysISO(today, -1), spent: 180, limit: 180, saved: 270, overspent: false }
+            { date: addDaysISO(today, -2), spent: 40, limit: 45, saved: 68, overspent: false },
+            { date: addDaysISO(today, -1), spent: 35, limit: 45, saved: 68, overspent: false }
           ]
         });
       }
@@ -1347,7 +1381,11 @@
           alert("Invalid JSON format: " + err.message);
         }
       } else {
-        await fetch('/import', { method: 'POST', body: raw });
+        const res = await fetch('/import', { method: 'POST', body: raw });
+        if (!res.ok) {
+          alert("Import rejected: target deadline cannot be a date that has already passed.");
+          return;
+        }
         calYear = null;
         calMonth = null;
         loadAll();
@@ -1389,11 +1427,22 @@
       const name = document.getElementById('addGoalName').value.trim().replace(/\|/g, ' ');
       const price = document.getElementById('addGoalPrice').value;
       const dl = document.getElementById('addGoalDeadline').value;
+      const minDate = currentPlan ? currentPlan.currentDate : getTodayISO();
+
       if (!name || !price || !dl) {
         alert("Please fill in goal name, price, and target date.");
         return;
       }
-      await fetch('/addgoal', { method: 'POST', body: `${name}|${price}|${dl}` });
+      if (dl < minDate) {
+        alert(`Target date (${dl}) has already passed! Please choose ${minDate} or a future date.`);
+        return;
+      }
+
+      const res = await fetch('/addgoal', { method: 'POST', body: `${name}|${price}|${dl}` });
+      if (!res.ok) {
+        alert("Cannot add goal: target date has already passed.");
+        return;
+      }
       document.getElementById('addGoalName').value = '';
       document.getElementById('addGoalPrice').value = '';
       document.getElementById('addGoalDeadline').value = '';
@@ -1467,7 +1516,7 @@
         }
 
         matchingGoals.forEach(g => {
-          badgesHtml += `<div class="badge-goal" title="Priority #${g.idx + 1}: ${g.name}">#${g.idx + 1} ${g.name}</div>`;
+          badgesHtml += `<div class="badge-goal" title="Buy Date #${g.idx + 1}: ${g.name}">Buy #${g.idx + 1}: ${g.name}</div>`;
         });
 
         cell.innerHTML = `
@@ -1492,7 +1541,7 @@
       if (!planText) return;
 
       const parts = planText.split('|');
-      if (parts.length < 20) return;
+      if (parts.length < 21) return;
 
       currentPlan = {
         mode: parts[0],
@@ -1514,7 +1563,8 @@
         pendingDelay: parseInt(parts[16]),
         previewDiscPct: parseInt(parts[17]),
         spendCushion: parseFloat(parts[18]),
-        status: parts[19]
+        daysToPayday: parseInt(parts[19]),
+        status: parts[20]
       };
 
       const goalsText = (await goalsRes.text()).trim();
@@ -1559,6 +1609,8 @@
         calMonth = cm - 1;
       }
 
+      document.getElementById('addGoalDeadline').min = p.currentDate;
+
       document.getElementById('topModeBar').style.display = 'flex';
       document.getElementById('pillChill').className = 'mode-pill-btn' + (p.mode === 'chill' ? ' active-chill' : '');
       document.getElementById('pillDiscipline').className = 'mode-pill-btn' + (p.mode === 'discipline' ? ' active-discipline' : '');
@@ -1574,7 +1626,9 @@
       const paydayPill = document.getElementById('paydayPill');
       if (p.monthlyIncome > 0) {
         paydayPill.style.display = 'inline-block';
-        paydayPill.textContent = `${p.paydaysLeft} payday${p.paydaysLeft === 1 ? '' : 's'} left (${formatBaht(p.monthlyIncome)}/mo)`;
+        paydayPill.textContent = p.daysToPayday > 0
+          ? `Payday in ${p.daysToPayday}d (+${formatBaht(p.monthlyIncome)}) • ${p.paydaysLeft} total`
+          : `${p.paydaysLeft} payday${p.paydaysLeft === 1 ? '' : 's'} left (${formatBaht(p.monthlyIncome)}/mo)`;
       } else {
         paydayPill.style.display = 'none';
       }
@@ -1589,10 +1643,14 @@
       const totalGoalsPrice = currentGoals.reduce((acc, g) => acc + g.price, 0);
       const totalGoalsSaved = currentGoals.reduce((acc, g) => acc + g.saved, 0);
 
+      const poolBasisText = (p.daysToPayday > 0)
+        ? `Phase 1 Pool (${formatBaht(Math.max(0, p.balance))} ÷ ${p.daysToPayday}d to payday): <strong>${formatBaht(p.daily100)}</strong>`
+        : `Today's 100% Pool: <strong>${formatBaht(p.daily100)}</strong>`;
+
       document.getElementById('walletMeta').innerHTML =
         `<span>Cash On Hand: <strong style="color:${p.balance < 0 ? '#dc2626' : '#0f172a'}">${formatBaht(p.balance)}</strong></span> • ` +
         (p.monthlyIncome > 0 ? `<span>Upcoming Salaries: <strong>+${formatBaht(futurePaydaySum)}</strong></span> • ` : '') +
-        `<span>Today's 100% Pool: <strong>${formatBaht(p.daily100)}</strong></span> • ` +
+        `<span>${poolBasisText}</span> • ` +
         `<span>Total Goals: <strong>${formatBaht(totalGoalsSaved)} / ${formatBaht(totalGoalsPrice)}</strong></span>`;
 
       document.getElementById('goalCountBadge').textContent = `${currentGoals.length} / 3 Goals`;
@@ -1602,17 +1660,29 @@
       queueEl.innerHTML = '';
       currentGoals.forEach((g, idx) => {
         const pct = g.price > 0 ? Math.min(100, (g.saved / g.price) * 100) : 100;
-        const isFunded = g.status === 'FUNDED';
+        const isBuyNow = g.status === 'BUY_NOW';
+        const isWaitDeadline = g.status === 'WAIT_DEADLINE';
         const isActive = g.status === 'ACTIVE' || g.status === 'OVERSPENT' || g.status === 'OVERDUE';
 
         const itemDiv = document.createElement('div');
-        itemDiv.className = 'goal-item-card' + (isActive ? ' active-goal' : '') + (isFunded ? ' funded-goal' : '');
+        itemDiv.className = 'goal-item-card'
+          + (isActive ? ' active-goal' : '')
+          + (isWaitDeadline ? ' wait-goal' : '')
+          + (isBuyNow ? ' funded-goal' : '');
+
+        const tagText = goalTagLabels[g.status] || g.status;
+        const bottomRightText = isBuyNow
+          ? `<span style="color:#059669; font-weight:800;">Deadline Reached (${g.deadline}) — Ready to Buy!</span>`
+          : isWaitDeadline
+            ? `<span style="color:#2563eb; font-weight:700;">100% Locked — Hold Until ${g.deadline}</span>`
+            : `<span>Target Buy Date: <strong>${g.deadline}</strong></span>`;
+
         itemDiv.innerHTML = `
           <div class="goal-item-top">
             <div class="goal-item-left">
               <span class="priority-badge">Priority #${idx + 1}</span>
               <span class="goal-item-name">${g.name}</span>
-              <span class="goal-state-tag ${g.status}">${g.status}</span>
+              <span class="goal-state-tag ${g.status}">${tagText}</span>
               ${g.delayedDays > 0 ? `<span style="font-size:11px; font-weight:700; color:#d97706;">+${g.delayedDays}d delayed</span>` : ''}
             </div>
             <div class="goal-controls">
@@ -1626,23 +1696,23 @@
           </div>
           <div class="goal-item-bottom">
             <span>Locked: <strong>${formatBaht(g.saved)}</strong> / ${formatBaht(g.price)} (${pct.toFixed(0)}%)</span>
-            <span>Target Buy Date: <strong>${g.deadline}</strong></span>
+            ${bottomRightText}
           </div>
         `;
         queueEl.appendChild(itemDiv);
       });
 
-      const activeGoal = currentGoals.find(g => g.status !== 'FUNDED');
+      const activeGoal = currentGoals.find(g => g.saved + 0.005 < g.price);
       document.getElementById('saveLabel').textContent = `Save / Day (${p.savePct}%)`;
       document.getElementById('dailySaveDisplay').textContent = formatBaht(p.dailySave);
-      document.getElementById('saveSub').textContent = activeGoal ? `Funding #1: ${activeGoal.name}` : `All goals funded!`;
+      document.getElementById('saveSub').textContent = activeGoal ? `Funding #1: ${activeGoal.name}` : `All goals 100% locked — holding for deadline`;
 
       const spendMetricCard = document.getElementById('spendMetricCard');
       spendMetricCard.className = p.effCap <= 0.005 ? 'metric amber' : 'metric green';
       document.getElementById('spendLabel').textContent = `Spend / Day (${p.spendPct}%)`;
       document.getElementById('dailySpendDisplay').textContent = formatBaht(p.effCap);
-      document.getElementById('spendSub').textContent = (p.effCap < p.dailySpend - 0.005)
-        ? `Capped by cash on hand (Plan: ${formatBaht(p.dailySpend)})`
+      document.getElementById('spendSub').textContent = (p.daysToPayday > 0)
+        ? `Phase 1: ${p.spendPct}% of cash until payday`
         : `${p.spendPct}% of ${formatBaht(p.daily100)}`;
 
       const isOverToday = p.spentToday > p.effCap + 0.005;
@@ -1663,6 +1733,7 @@
       const alertReason = document.getElementById('alertReason');
       const fixSplitBtn = document.getElementById('fixSplitBtn');
       const readyHero = document.getElementById('readyHero');
+      const readyTitle = document.getElementById('readyTitle');
       const readyReason = document.getElementById('readyReason');
       const nextDayBtn = document.getElementById('nextDayBtn');
 
@@ -1670,11 +1741,12 @@
       alertHero.className = 'alert-hero';
       fixSplitBtn.style.display = 'none';
       readyHero.style.display = 'none';
+      readyHero.className = 'ready-hero';
       nextDayBtn.className = 'btn btn-nextday';
 
       nextDayBtn.disabled = (p.daysLeft === 0 || currentGoals.length === 0);
       if (p.daysLeft === 0) {
-        nextDayBtn.innerHTML = '<span>Final Target Date Reached!</span>';
+        nextDayBtn.innerHTML = '<span>Deadline Day Reached — Ready to Buy!</span>';
       } else if (isOverToday) {
         if (p.mode === 'discipline') {
           nextDayBtn.className = 'btn btn-nextday discipline-warn';
@@ -1730,14 +1802,20 @@
           alertTitle.textContent = 'Deadlines Impossible Even at 100% Save — Extend Target Dates';
           alertReason.innerHTML = `Even saving <strong>100%</strong> of your remaining daily pool cannot reach all goal prices before the current target dates. Extend your goal deadlines or switch to Chill Mode to delay.`;
         }
-      } else if (p.status === 'LOW_CASH_PRE_PAYDAY') {
+      } else if (p.status === 'PRE_PAYDAY_SURVIVAL') {
         alertHero.style.display = 'block';
-        alertHero.className = 'alert-hero warn-split';
-        alertTitle.textContent = 'Waiting for Month-End Payday — Spend Capped at Cash On Hand';
-        alertReason.innerHTML = `Your theoretical daily spend is <strong>${formatBaht(p.dailySpend)}</strong>, but you only have <strong>${formatBaht(p.balance)}</strong> cash on hand until month-end payday arrives. Today's safe spend limit is capped at <strong>${formatBaht(p.effCap)}</strong>.`;
+        alertHero.className = 'alert-hero phase1-survival';
+        alertTitle.textContent = `Phase 1: Surviving ${p.daysToPayday} Day${p.daysToPayday === 1 ? '' : 's'} Until Month-End Salary`;
+        alertReason.innerHTML = `Your daily pool (<strong>${formatBaht(p.daily100)}/day</strong> → <strong>${formatBaht(p.dailySave)}</strong> Save / <strong>${formatBaht(p.effCap)}</strong> Spend) is calculated strictly from your <strong>${formatBaht(p.balance)}</strong> cash on hand so you don't run out before payday. Once your <strong>+${formatBaht(p.monthlyIncome)}</strong> salary arrives at month-end, your daily goal savings automatically ramp up for Phase 2!`;
+      } else if (p.status === 'WAITING_DEADLINE') {
+        readyHero.style.display = 'block';
+        readyHero.className = 'ready-hero waiting-hold';
+        readyTitle.textContent = '100% Locked — Waiting Until Deadline Day to Buy';
+        readyReason.innerHTML = `All <strong>${formatBaht(totalGoalsSaved)}</strong> is safely locked! Keep sticking to your daily spend limit until your target deadline day arrives to purchase.`;
       } else if (p.status === 'ALL_GOALS_FUNDED') {
         readyHero.style.display = 'block';
-        readyReason.innerHTML = `Every goal in your priority queue is 100% funded (<strong>${formatBaht(totalGoalsSaved)}</strong> locked)!`;
+        readyTitle.textContent = 'Deadline Day Reached — All Goals Ready to Buy!';
+        readyReason.innerHTML = `Every goal in your priority queue is 100% funded (<strong>${formatBaht(totalGoalsSaved)}</strong> locked) and has reached its buy date!`;
       }
 
       renderCalendar();
@@ -1759,7 +1837,7 @@
       const tomorrowIsPayday = (p.monthlyIncome > 0 && isLastDayOfMonthISO(tomorrowDate) && tomorrowDate < maxDl);
       if (tomorrowIsPayday) newBalance += p.monthlyIncome;
 
-      const activeGoal = currentGoals.find(g => g.status !== 'FUNDED');
+      const activeGoal = currentGoals.find(g => g.saved + 0.005 < g.price);
       document.getElementById('modalDayTag').textContent = `Day ${p.daysPassed + 1} (${p.mode.toUpperCase()})`;
 
       const newDiscSpend = 100 - p.previewDiscPct;
@@ -1771,7 +1849,7 @@
         </div>
         <div class="summary-row highlight-blue">
           <span>Adding to Priority Queue Today</span>
-          <strong>+${formatBaht(savedToday)} ${activeGoal ? `(→ #1 ${activeGoal.name})` : ''}</strong>
+          <strong>+${formatBaht(savedToday)} ${activeGoal ? `(→ #1 ${activeGoal.name})` : '(Hold til deadline)'}</strong>
         </div>
         ${(isOverspent && p.mode === 'discipline') ? `
         <div class="summary-row highlight-purple">
@@ -1817,7 +1895,9 @@
         }
       } else {
         noticeEl.className = 'modal-notice';
-        noticeEl.innerHTML = `<strong>On Track!</strong> Today's savings lock into your priority queue and your deadlines stay right on schedule.`;
+        noticeEl.innerHTML = tomorrowIsPayday
+          ? `<strong>Payday Arrives Tomorrow!</strong> Your <strong>+${formatBaht(p.monthlyIncome)}</strong> salary lands tomorrow and transitions you into Phase 2 ramp-up.`
+          : `<strong>On Track!</strong> Today's savings lock into your priority queue and stay held until your target deadline day.`;
         confirmBtn.className = 'btn';
         confirmBtn.innerHTML = `Confirm & Next Day →`;
       }
@@ -1838,6 +1918,7 @@
     }
 
     async function saveSetup() {
+      const today = getTodayISO();
       const balance = document.getElementById('balance').value;
       const monthlyIncome = document.getElementById('monthlyIncome').value || '0';
       let savePct = parseFloat(document.getElementById('savePct').value);
@@ -1863,11 +1944,19 @@
           alert("Please fill out Name, Price, and Target Date for every goal row.");
           return;
         }
+        if (dl < today) {
+          alert(`Goal "${name}" has a target date (${dl}) that already passed! Please pick today (${today}) or a future date.`);
+          return;
+        }
         goalTokens.push(`${name}|${price}|${dl}`);
       }
 
       const payload = `${selectedSetupMode}|${balance}|${monthlyIncome}|${savePct}|${goalTokens.join('|')}`;
-      await fetch('/setup', { method: 'POST', body: payload });
+      const res = await fetch('/setup', { method: 'POST', body: payload });
+      if (!res.ok) {
+        alert("Cannot start plan: one or more goal deadlines have already passed.");
+        return;
+      }
       calYear = null;
       calMonth = null;
       loadAll();
