@@ -115,6 +115,20 @@ The overspend is **paid back over the next 7 days** instead of being taken out o
 * `history.txt` keeps growing, but only the latest 4,000 days are loaded for streaks, EMA and Monte Carlo.
 * UTF-8 goal names (e.g. Thai) up to 80 characters.
 
+### 1.12 Phone-First Interface
+* One page, five tabs (bottom bar): **Today, Goals, Insights, History, More**. The URL hash keeps the tab on refresh (`#insights`).
+* An orange header is always on top. It shows the one number that matters, **left to spend today** (or how far over), a used/left bar, the status in a few words, and days to payday.
+* **Today** has what a normal day needs:
+  * the status, with a tap-to-open "Why?"
+  * the goal being saved for, with its buy date, today's saving and its on-time chance
+  * Log expense and Ask Before You Buy
+  * Next Day
+* **Insights** has two charts drawn in plain SVG (no library), plus the money breakdown, streak and payback:
+  * **Will I make it?** (Monte Carlo): the chance each goal is fully saved by each date, with the buy date marked and its exact on-time %. The C forecast records *when* each goal gets fully saved in each of the 1,000 timelines and writes the 5%…100% points (`mc_goalN_cdf`), so the curve is exact data, not smoothed.
+  * **Your spending** (EMA + z-score): the last 20 days and today against each day's allowance, with the "usual range" (EW mean ± 2 SD) the z-score is measured against.
+* Colours: white base; KMUTT orange `#FA4616` for actions and "over"; yellow `#FFC72C` for highlights; grey `#7B8189` only for secondary text.
+* **Installable:** `manifest.webmanifest` + `icon.svg`, so Chrome/Edge offer "Install app" and it opens in its own window. The server is still `127.0.0.1` only (1.11), so a phone can't reach it unless that is changed on purpose.
+
 ---
 
 ## 2. Mock Data (Quick Test card)
@@ -152,7 +166,7 @@ The JSON keys match the presets in `index.html`: `mode, balance, monthlyIncome, 
 | `plan.txt` | `save_state` | One line. Fields 0–6 + 21–23 are state; the rest are computed for the UI |
 | `goals.txt` | `save_state` | `name\|price\|deadline\|saved\|delayedDays\|pendingDelay\|status\|lateDays` per goal (`lateDays` = part of the delay from auto-moving a missed date) |
 | `history.txt` | `/newday`, `/import` | `date\|spent\|limit\|saved\|overspent` per closed day |
-| `insights.txt` | `save_state` | `key=value` lines: Monte Carlo, EMA/z-score, streaks, weekday, payback, today's eased split |
+| `insights.txt` | `save_state` | `key=value` lines: Monte Carlo (incl. per-goal funded-day points for the chart), EMA/z-score, streaks, weekday, payback, today's eased split |
 
 `plan.txt` field order:
 * 0 `mode`, 1 `balance`, 2 `income`, 3 `savePct`, 4 `date`, 5 `spentToday`, 6 `daysPassed`
@@ -165,7 +179,7 @@ The JSON keys match the presets in `index.html`: `mode, balance, monthlyIncome, 
 
 Old 21-field `plan.txt` files still load.
 
-Endpoints: `GET / /style.css /app.js /plan /goals /history /insights`, `POST /setup /import /addgoal /movegoal /buygoal /delgoal /setmode /resplit /spend /whatif /undospend /setcash /newday /reset`. `/whatif` is the only POST that never saves. Any other `GET` returns `404`.
+Endpoints: `GET / /style.css /app.js /manifest.webmanifest /icon.svg /plan /goals /history /insights`, `POST /setup /import /addgoal /movegoal /buygoal /delgoal /setmode /resplit /spend /whatif /undospend /setcash /newday /reset`. `/whatif` is the only POST that never saves. Any other `GET` returns `404`.
 
 **C structs:** `PlanState`, `Goal`, `HistoryRow` (transaction log), `DailyMetrics`, `StreakInfo`, `SpendNoise`.
 
@@ -201,7 +215,7 @@ gcc -O2 server.c -o app.exe -lws2_32
 ./app.exe            # then open http://localhost:8080
 ```
 
-Run it from the folder that contains `index.html`, `style.css` and `app.js`. State files are created there and are git-ignored.
+Run it from the folder that contains `index.html`, `style.css`, `app.js`, `manifest.webmanifest` and `icon.svg`. State files are created there and are git-ignored.
 
 > `app.exe` in the repo is built from the **old** `server.c`. Rebuild it on Windows before demoing.
 

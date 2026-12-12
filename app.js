@@ -79,11 +79,34 @@ async function postAction(path, body, failPrefix) {
 }
 
 const anomalyLabels = {
-  LEARNING: "Learning",
+  LEARNING: "Still learning",
   NORMAL: "Normal",
-  SPIKE_TODAY: "Spike today",
-  SPIKE_YESTERDAY: "Spike yesterday",
+  SPIKE_TODAY: "Unusually high today",
+  SPIKE_YESTERDAY: "Unusually high yesterday",
   SPEEDING_UP: "Speeding up"
+};
+
+const anomalyHints = {
+  LEARNING: "your usual spending",
+  NORMAL: "nothing out of the ordinary",
+  SPIKE_TODAY: "today is far above your usual day",
+  SPIKE_YESTERDAY: "yesterday was far above your usual day",
+  SPEEDING_UP: "the last 3 days are 1.5× your usual or more"
+};
+
+/* Short status for the hero (the Today card explains it). tone: ok | warn | bad */
+const heroStatus = {
+  ON_TRACK: ["On track", "ok"],
+  PRE_PAYDAY_SURVIVAL: ["On track · tight until payday", "ok"],
+  SPLIT_TOO_LOW: ["Behind: save more", "warn"],
+  WAITING_DEADLINE: ["All saved · waiting for the date", "ok"],
+  ALL_GOALS_FUNDED: ["Ready to buy!", "ok"],
+  CANT_AFFORD: ["Goals out of reach", "bad"],
+  OVERSPENT_TODAY: ["Over budget today", "bad"],
+  PRE_PAYDAY_DEFICIT: ["Recovering until payday", "warn"],
+  ZERO_SPEND_RECOVERY: ["No-spend day", "warn"],
+  DEADLINE_PASSED: ["Last goal date reached", "ok"],
+  NO_GOALS: ["No goals yet", "warn"]
 };
 
 const monthNames = [
@@ -278,8 +301,8 @@ async function sendImportObject(data) {
   if (!await postAction('/import', lines.join('\n'), 'Import rejected')) return;
   calYear = null;
   calMonth = null;
+  go('today');
   loadAll();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 async function loadMockPreset(presetName) {
@@ -427,8 +450,8 @@ async function importCustomMockText() {
     if (!await postAction('/import', raw, 'Import rejected')) return;
     calYear = null;
     calMonth = null;
+    go('today');
     loadAll();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
 
@@ -567,20 +590,19 @@ function renderCalendar() {
     let badgesHtml = '';
     if (hist) {
       const cls = hist.overspent ? 'badge-spend-over' : 'badge-spend-ok';
-      const icon = hist.overspent ? 'Over' : 'Spent';
-      badgesHtml += `<div class="${cls}" title="Spent ${formatBaht(hist.spent)} / Limit ${formatBaht(hist.limit)}">${icon}: ${formatShortBaht(hist.spent)}</div>`;
+      badgesHtml += `<div class="${cls}" title="Spent ${formatBaht(hist.spent)} / allowance ${formatBaht(hist.limit)}">${formatShortBaht(hist.spent)}</div>`;
     } else if (isToday) {
       const overToday = p.spentToday > p.effCap + 0.005;
       const cls = overToday ? 'badge-spend-over' : 'badge-spend-ok';
-      badgesHtml += `<div class="${cls}">Spent: ${formatShortBaht(p.spentToday)}</div>`;
+      badgesHtml += `<div class="${cls}">${formatShortBaht(p.spentToday)}</div>`;
     }
 
     if (hasPayday) {
-      badgesHtml += `<div class="badge-salary" title="Month-End Salary: +${formatBaht(p.monthlyIncome)}">+${formatShortBaht(p.monthlyIncome)} Pay</div>`;
+      badgesHtml += `<div class="badge-salary" title="Month-end salary: +${formatBaht(p.monthlyIncome)}">Payday</div>`;
     }
 
     matchingGoals.forEach(g => {
-      badgesHtml += `<div class="badge-goal" title="Buy Date #${g.idx + 1}: ${escapeHtml(g.name)}">Buy #${g.idx + 1}: ${escapeHtml(g.name)}</div>`;
+      badgesHtml += `<div class="badge-goal" title="Buy date #${g.idx + 1}: ${escapeHtml(g.name)}">#${g.idx + 1} buy</div>`;
     });
 
     cell.innerHTML = `
@@ -599,6 +621,7 @@ function showNoPlan() {
   document.getElementById('dashboard').style.display = 'none';
   document.getElementById('calendarCard').style.display = 'none';
   document.getElementById('topModeBar').style.display = 'none';
+  setHasPlan(false);
 }
 
 async function loadAll() {
@@ -709,13 +732,14 @@ async function loadAll() {
 
   document.getElementById('addGoalDeadline').min = p.currentDate;
 
-  document.getElementById('topModeBar').style.display = 'flex';
+  document.getElementById('topModeBar').style.display = 'block';
   document.getElementById('pillChill').className = 'mode-pill-btn' + (p.mode === 'chill' ? ' active-chill' : '');
   document.getElementById('pillDiscipline').className = 'mode-pill-btn' + (p.mode === 'discipline' ? ' active-discipline' : '');
 
   const dashCard = document.getElementById('dashboard');
   dashCard.style.display = 'block';
-  dashCard.className = (p.status === 'CANT_AFFORD') ? 'card impossible-mode' : 'card';
+  dashCard.classList.toggle('impossible-mode', p.status === 'CANT_AFFORD');
+  setHasPlan(true);
 
   const badge = document.getElementById('statusBadge');
   badge.className = `status-pill ${p.status}`;
@@ -746,7 +770,7 @@ async function loadAll() {
     : `Today's 100% Pool: <strong>${formatBaht(p.daily100)}</strong>`;
 
   document.getElementById('walletMeta').innerHTML =
-    `<span>Cash On Hand: <strong style="color:${p.balance < 0 ? '#dc2626' : '#0f172a'}">${formatBaht(p.balance)}</strong> <button type="button" class="link-btn" onclick="fixCash()">Fix cash</button></span> • ` +
+    `<span>Cash On Hand: <strong class="${p.balance < 0 ? 'neg' : ''}">${formatBaht(p.balance)}</strong> <button type="button" class="link-btn" onclick="fixCash()">Fix cash</button></span> • ` +
     (p.monthlyIncome > 0 ? `<span>Upcoming Salaries: <strong>+${formatBaht(futurePaydaySum)}</strong></span> • ` : '') +
     `<span>${poolBasisText}</span> • ` +
     `<span>Total Goals: <strong>${formatBaht(totalGoalsSaved)} / ${formatBaht(totalGoalsPrice)}</strong></span>`;
@@ -757,7 +781,7 @@ async function loadAll() {
   const queueEl = document.getElementById('goalQueueList');
   queueEl.innerHTML = '';
   if (currentGoals.length === 0) {
-    queueEl.innerHTML = `<div style="padding:14px; border:1px dashed #cbd5e1; border-radius:12px; font-size:13px; color:#64748b; text-align:center;">All goals in your queue have been completed! Add another goal below or click <strong>Reset Plan</strong> at the top to start fresh.</div>`;
+    queueEl.innerHTML = `<div class="empty-note">All your goals are done! Add another one below, or start over from <strong>More</strong>.</div>`;
   }
 
   currentGoals.forEach((g, idx) => {
@@ -775,12 +799,12 @@ async function loadAll() {
 
     const tagText = goalTagLabels[g.status] || g.status;
     const bottomRightText = isBuyNow
-      ? `<span style="color:#059669; font-weight:800;">Deadline Reached (${g.deadline}) — Ready to Buy!</span>`
+      ? `<span class="goal-note strong">Its date is here: buy it!</span>`
       : isBuyableSafe
-        ? `<span style="color:#059669; font-weight:800;">100% Funded & Safe for #1's Deadline — Buyable Now!</span>`
+        ? `<span class="goal-note strong">Fully saved, safe to buy now</span>`
         : isWaitDeadline
-          ? `<span style="color:#2563eb; font-weight:700;">100% Locked — Hold Until ${g.deadline}</span>`
-          : `<span>Target Buy Date: <strong>${g.deadline}</strong></span>`;
+          ? `<span class="goal-note">Fully saved · buy on ${fmtDate(g.deadline)}</span>`
+          : `<span>Buy date <strong>${fmtDate(g.deadline)}</strong></span>`;
 
     const buyButtonHtml = (isBuyNow || isBuyableSafe)
       ? `<button type="button" class="mini-btn buy" onclick="markGoalAsBought(${idx})" title="Complete & Purchase Goal">✓ Mark as Bought</button>`
@@ -793,7 +817,7 @@ async function loadAll() {
           <span class="goal-item-name">${escapeHtml(g.name)}</span>
           <span class="goal-state-tag ${g.status}">${tagText}</span>
           ${g.lateDays > 0 ? `<span class="goal-late-tag" title="It missed its date, so the app moved it to the earliest date it can be funded.">LATE +${g.lateDays}d (new date set for you)</span>` : ''}
-          ${g.delayedDays - g.lateDays > 0 ? `<span style="font-size:11px; font-weight:700; color:#d97706;">+${g.delayedDays - g.lateDays}d delayed</span>` : ''}
+          ${g.delayedDays - g.lateDays > 0 ? `<span class="goal-late-tag">+${g.delayedDays - g.lateDays}d delayed</span>` : ''}
         </div>
         <div class="goal-controls">
           ${buyButtonHtml}
@@ -821,7 +845,7 @@ async function loadAll() {
   document.getElementById('saveSub').textContent = activeGoal ? `Funding #1: ${activeGoal.name}` : (currentGoals.length > 0 ? `All goals 100% locked` : `No active goals`);
 
   const spendMetricCard = document.getElementById('spendMetricCard');
-  spendMetricCard.className = p.effCap <= 0.005 ? 'metric amber' : 'metric green';
+  spendMetricCard.classList.toggle('zero', p.effCap <= 0.005);
   const todaySpendPct = Math.round((100 - p.todaySavePct) * 10) / 10;
   document.getElementById('spendLabel').textContent = `Spend / Day (${todaySpendPct}%)`;
   document.getElementById('dailySpendDisplay').textContent = formatBaht(p.effCap);
@@ -835,13 +859,13 @@ async function loadAll() {
 
   const isOverToday = p.spentToday > p.effCap + 0.005;
   const spentCard = document.getElementById('spentTodayCard');
-  spentCard.className = isOverToday ? 'metric red' : 'metric amber';
+  spentCard.classList.toggle('over', isOverToday);
   document.getElementById('spentTodayDisplay').textContent = formatBaht(p.spentToday);
   const leftEl = document.getElementById('leftTodayDisplay');
   leftEl.textContent = p.leftToday >= 0
     ? `Left today: ${formatBaht(p.leftToday)}`
     : `Over limit by ${formatBaht(Math.abs(p.leftToday))}`;
-  leftEl.style.color = p.leftToday < 0 ? '#dc2626' : '#64748b';
+  leftEl.classList.toggle('neg', p.leftToday < 0);
 
   const spendsRow = document.getElementById('todaySpendsRow');
   spendsRow.style.display = p.todaySpends.length ? 'flex' : 'none';
@@ -873,9 +897,9 @@ async function loadAll() {
 
   nextDayBtn.disabled = (p.daysLeft === 0 || currentGoals.length === 0);
   if (currentGoals.length === 0) {
-    nextDayBtn.innerHTML = '<span>Add a Goal or Click Reset Plan Above</span>';
+    nextDayBtn.innerHTML = '<span>Add a goal first (Goals tab)</span>';
   } else if (p.daysLeft === 0) {
-    nextDayBtn.innerHTML = '<span>Deadline Day Reached — Click "Mark as Bought" Above!</span>';
+    nextDayBtn.innerHTML = '<span>Last goal date reached: mark it as bought in Goals</span>';
   } else if (isOverToday) {
     if (p.mode === 'discipline') {
       nextDayBtn.className = 'btn btn-nextday discipline-warn';
@@ -889,7 +913,7 @@ async function loadAll() {
         : `<span>Next Day (Chill) → Review (No Delay Needed)</span>`;
     }
   } else {
-    nextDayBtn.innerHTML = '<span>Next Day → Review & Lock Today\'s Progress</span>';
+    nextDayBtn.innerHTML = '<span>End today → Next day</span>';
   }
 
   /* Chill delays deadlines, but a delay only helps when a salary is coming:
@@ -979,6 +1003,8 @@ async function loadAll() {
   }
 
   renderInsights(p);
+  renderHero(p);
+  renderFocus(p);
   renderCalendar();
 }
 
@@ -986,40 +1012,47 @@ function renderInsights(p) {
   const ins = currentInsights;
   const num = k => parseFloat(ins[k] ?? '0');
 
-  // Monte Carlo
+  // Monte Carlo: a plain chance first, the method second
   const mc = num('mc_success_pct');
-  document.getElementById('mcCard').className = 'metric ' + (mc >= 80 ? 'blue' : mc >= 50 ? 'amber' : 'red');
-  document.getElementById('mcVal').textContent = `${Math.round(mc * 10)} in 1,000`;
-  const perGoal = currentGoals.map((g, i) => `#${i + 1} ${Math.round(num(`mc_goal${i + 1}_pct`))}%`).join(' • ');
-  document.getElementById('mcSub').textContent = (ins.mc_assumed === '1')
-    ? `Timelines hitting every deadline (${perGoal}). Under 3 days of history: assumed spend = 100% ± 30% of cap.`
-    : `Timelines hitting every deadline (${perGoal}). Your spend ≈ ${Math.round(num('mc_ratio_mean') * 100)}% ± ${Math.round(num('mc_ratio_sd') * 100)}% of cap.`;
+  document.getElementById('mcVal').innerHTML =
+    `${Math.round(mc)}%<small>chance every goal is ready on its date</small>`;
+  const spread = (ins.mc_assumed === '1')
+    ? 'Not enough history yet, so it assumes you spend your allowance ± 30% each day.'
+    : `Based on your history: you usually spend ${Math.round(num('mc_ratio_mean') * 100)}% of your allowance (± ${Math.round(num('mc_ratio_sd') * 100)}%).`;
+  document.getElementById('mcSub').textContent =
+    `${Math.round(mc * 10).toLocaleString('en-US')} of 1,000 simulated futures hit every date. ${spread}`;
+  renderForecastChart();
 
-  // EMA + z-score
+  // EMA + z-score: words and baht, the z-score as a footnote
   const an = ins.anomaly || 'LEARNING';
-  document.getElementById('anomalyCard').className = 'metric ' + (an === 'NORMAL' || an === 'LEARNING' ? 'green' : 'red');
-  document.getElementById('anomalyVal').textContent = anomalyLabels[an] || an;
+  document.getElementById('anomalyVal').innerHTML =
+    `${anomalyLabels[an] || an}<small>${anomalyHints[an] || ''}</small>`;
+  document.getElementById('anomalyCard').dataset.state = (an === 'NORMAL' || an === 'LEARNING') ? 'ok' : 'alert';
+  const usual = num('ema_slow');
+  const sd = Math.max(num('ew_sd'), 0.15 * usual, 5);
   document.getElementById('anomalySub').textContent = (an === 'LEARNING')
-    ? `Needs 5 days of history (have ${ins.history_days || 0}).`
-    : `Speed ×${num('velocity').toFixed(2)} (3-day ${formatBaht(num('ema_fast'))} vs normal ${formatBaht(num('ema_slow'))}) • z today ${num('z_today').toFixed(1)}`;
+    ? `Needs 5 days of history to learn your normal (you have ${ins.history_days || 0}).`
+    : `A usual day is about ${formatBaht(usual)} (normal range ${formatBaht(Math.max(0, usual - 2 * sd))}–${formatBaht(usual + 2 * sd)}). ` +
+      `Last 3 days: ${formatBaht(num('ema_fast'))}/day, ${num('velocity').toFixed(1)}× your usual. Today's z-score: ${num('z_today').toFixed(1)} (2 or more = unusual).`;
+  renderSpendChart(usual, sd, an === 'LEARNING');
 
   // Weekday + streak
-  document.getElementById('streakVal').textContent = `${ins.streak || 0}-day streak`;
+  document.getElementById('streakVal').textContent = `${ins.streak || 0} day${ins.streak === '1' ? '' : 's'}`;
   document.getElementById('streakSub').textContent =
-    `${ins.weekday || ''} allowance ×${num('weekday_weight').toFixed(2)} (Mon–Thu tighter, Fri–Sun looser) • best ${ins.best_streak || 0} • ${ins.no_spend_days || 0} no-spend day(s)` +
-    (num('bonus_today') > 0.005 ? ` • +${formatBaht(num('bonus_today'))} bonus today` : '');
+    `within budget in a row (best ${ins.best_streak || 0}). ${ins.weekday || ''} allowance ×${num('weekday_weight').toFixed(2)}: Mon–Thu tighter, Fri–Sun looser.` +
+    (num('bonus_today') > 0.005 ? ` +${formatBaht(num('bonus_today'))} no-spend bonus today.` : ' A ฿0 day earns +10% tomorrow.');
 
   // Amortization
   const debt = num('amort_debt');
   document.getElementById('amortVal').textContent = debt > 0.005 ? formatBaht(debt) : 'None';
   document.getElementById('amortSub').textContent = (p.mode !== 'discipline')
-    ? 'Discipline mode only. Chill mode moves deadlines instead.'
+    ? 'Discipline mode only. Chill moves goal dates instead.'
     : (debt > 0.005
-      ? `−${formatBaht(num('amort_installment'))} today • ${ins.amort_days_left} day(s) left • never below 50% of a normal day`
-      : 'No overspend to pay back.');
+      ? `−${formatBaht(num('amort_installment'))} from today's allowance, ${ins.amort_days_left} day(s) left. A day never drops below half its normal size.`
+      : 'Nothing to pay back.');
 
   document.getElementById('insightsNote').textContent =
-    'Forecast: 1,000 random futures where each day\'s spending varies like your history. Deadlines are checked as they are now (Chill delays are not applied; Discipline payback is). A fixed random seed keeps the number steady between refreshes.';
+    'All numbers are computed in C (server.c). The forecast uses a fixed random seed, so it only changes when your plan does.';
 }
 
 function openNextDayConfirm() {
@@ -1183,8 +1216,8 @@ async function saveSetup() {
   if (!await postAction('/setup', payload, 'Could not start plan')) return;
   calYear = null;
   calMonth = null;
+  go('today');
   loadAll();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 /* One wrong digit should not wreck the plan: ask before logging an
@@ -1245,6 +1278,232 @@ async function fixCash() {
   if (val < locked - 0.005 &&
       !confirm(`${formatBaht(val)} is less than your goal savings (${formatBaht(locked)}).\nThe jars stay locked, so your cash goes negative and spending drops to ฿0 until it recovers. Continue?`)) return;
   if (await postAction('/setcash', String(val), 'Could not update cash')) loadAll();
+}
+
+/* ===== Tabs (one page, one view at a time; the hash keeps the tab on refresh) ===== */
+const VIEWS = ['today', 'goals', 'insights', 'history', 'more'];
+
+function go(view) {
+  if (!VIEWS.includes(view)) view = 'today';
+  document.body.dataset.view = view;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === view));
+  if (location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
+  window.scrollTo({ top: 0 });
+}
+window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+
+function setHasPlan(on) {
+  document.body.classList.toggle('has-plan', on);
+  document.getElementById('tabbar').style.display = on ? 'flex' : 'none';
+  document.getElementById('heroPlan').style.display = on ? 'block' : 'none';
+  document.getElementById('heroWelcome').style.display = on ? 'none' : 'block';
+  document.getElementById('modeChip').style.display = on ? 'inline-flex' : 'none';
+}
+
+function fmtDate(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  if (!y || !m || !d) return String(iso);
+  return `${d} ${monthNames[m - 1].slice(0, 3)}`;
+}
+
+/* ===== Hero: the one number ===== */
+function renderHero(p) {
+  const over = p.leftToday < -0.005;
+  document.getElementById('hero').classList.toggle('over', over);
+  document.getElementById('heroLabel').textContent = over ? 'Over today\'s budget by' : 'Left to spend today';
+  document.getElementById('heroAmount').textContent = formatBaht(Math.abs(over ? p.leftToday : Math.max(0, p.leftToday)));
+  const used = p.effCap > 0.005 ? Math.min(1, p.spentToday / p.effCap) : (p.spentToday > 0 ? 1 : 0);
+  document.getElementById('heroBarFill').style.width = `${(used * 100).toFixed(1)}%`;
+  document.getElementById('heroSub').textContent = p.effCap > 0.005
+    ? `Spent ${formatBaht(p.spentToday)} of ${formatBaht(p.effCap)} today`
+    : `Today's allowance is ฿0: ${p.daysToPayday > 0 ? 'recovering until payday' : 'recovering'}. Spent ${formatBaht(p.spentToday)}.`;
+
+  const [label, tone] = heroStatus[p.status] || [p.status, 'ok'];
+  const chips = [`<span class="hero-chip tone-${tone}">${tone === 'ok' ? '✓' : '!'} ${label}</span>`];
+  if (p.monthlyIncome > 0 && p.daysToPayday > 0) chips.push(`<span class="hero-chip">Payday in ${p.daysToPayday} day${p.daysToPayday === 1 ? '' : 's'}</span>`);
+  const streak = parseInt(currentInsights.streak || '0');
+  if (streak >= 2) chips.push(`<span class="hero-chip">${streak}-day streak</span>`);
+  document.getElementById('heroChips').innerHTML = chips.join('');
+
+  const chip = document.getElementById('modeChip');
+  chip.textContent = p.mode === 'discipline' ? 'Discipline' : 'Chill';
+  chip.title = 'Overspend mode (change in More)';
+}
+
+/* ===== Today: the goal being saved for, with its odds ===== */
+function renderFocus(p) {
+  const card = document.getElementById('focusCard');
+  if (!currentGoals.length) {
+    card.innerHTML = `<div class="focus-empty">No goals yet. <strong>Add one in Goals →</strong></div>`;
+    return;
+  }
+  let idx = currentGoals.findIndex(g => g.saved + 0.005 < g.price);
+  if (idx < 0) idx = 0;
+  const g = currentGoals[idx];
+  const pct = g.price > 0 ? Math.min(100, (g.saved / g.price) * 100) : 100;
+  const daysTo = daysBetweenISO(p.currentDate, g.deadline);
+  const chance = Math.round(parseFloat(currentInsights[`mc_goal${idx + 1}_pct`] ?? '0'));
+  const funded = g.saved + 0.005 >= g.price;
+  const others = currentGoals.length - 1;
+  card.innerHTML = `
+    <div class="focus-top">
+      <span class="focus-label">${funded ? 'Fully saved' : 'Saving for'} · #${idx + 1}</span>
+      <span class="focus-link">${others > 0 ? `+${others} more` : 'Goals'} ›</span>
+    </div>
+    <div class="focus-name">${escapeHtml(g.name)}</div>
+    <div class="focus-money"><strong>${formatBaht(g.saved)}</strong> of ${formatBaht(g.price)}</div>
+    <div class="bar"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+    <div class="focus-facts">
+      <div><span>Buy date</span><strong>${fmtDate(g.deadline)}</strong><em>${daysTo > 0 ? `in ${daysTo} day${daysTo === 1 ? '' : 's'}` : 'today'}</em></div>
+      <div><span>Saving today</span><strong>${formatBaht(p.dailySave)}</strong><em>${p.eased ? `${p.todaySavePct}% (eased)` : `${p.savePct}% of your pool`}</em></div>
+      <div><span>Ready on time</span><strong class="${chance < 50 ? 'neg' : ''}">${funded ? '100%' : chance + '%'}</strong><em>of 1,000 futures</em></div>
+    </div>`;
+}
+
+/* ===== Charts (plain SVG, no library) ===== */
+const SVGNS = 'http://www.w3.org/2000/svg';
+let mcGoalIdx = null;
+
+function svgEl(tag, attrs, text) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function addTitle(el, text) {
+  el.appendChild(svgEl('title', {}, text));
+  return el;
+}
+
+/* "Chance the goal is fully saved by each date": a step curve built from the
+ * 5%..100% points of the 1,000 timelines (exact, not smoothed). */
+function renderForecastChart() {
+  const tabs = document.getElementById('mcGoalTabs');
+  const box = document.getElementById('mcChart');
+  const note = document.getElementById('mcChartNote');
+  box.innerHTML = '';
+  if (!currentGoals.length || !currentPlan) { tabs.innerHTML = ''; note.textContent = ''; return; }
+  if (mcGoalIdx === null || mcGoalIdx >= currentGoals.length) {
+    mcGoalIdx = Math.max(0, currentGoals.findIndex(g => g.saved + 0.005 < g.price));
+  }
+  tabs.innerHTML = currentGoals.map((g, i) =>
+    `<button type="button" class="seg-btn${i === mcGoalIdx ? ' active' : ''}" onclick="mcGoalIdx=${i}; renderForecastChart()">#${i + 1} ${escapeHtml(g.name)}</button>`).join('');
+
+  const k = mcGoalIdx + 1;
+  const g = currentGoals[mcGoalIdx];
+  const dl = parseInt(currentInsights[`mc_goal${k}_deadline_day`]);
+  const never = parseInt(currentInsights[`mc_goal${k}_never`] || '0');
+  const onTime = parseFloat(currentInsights[`mc_goal${k}_pct`] || '0');
+  const cdf = (currentInsights[`mc_goal${k}_cdf`] || '').split(',').map(Number);
+  if (g.saved + 0.005 >= g.price) { note.textContent = 'Already fully saved: nothing left to forecast.'; return; }
+  if (cdf.length !== 20 || !Number.isFinite(dl)) { note.textContent = 'Forecast data will appear after the next refresh.'; return; }
+
+  /* funded on day d (end of day) = ready to buy on day d + 1 */
+  const pts = [];
+  cdf.forEach((d, q) => { if (d >= 0) pts.push([d + 1, (q + 1) * 5]); });
+  const lastX = Math.max(dl, ...pts.map(pt => pt[0]), 1);
+  const W = 340, H = 190, L = 34, R = 12, T = 14, B = 30;
+  const x = d => L + (d / lastX) * (W - L - R);
+  const y = v => T + (1 - v / 100) * (H - T - B);
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Chance ${g.name} is fully saved by each date` });
+
+  [0, 50, 100].forEach(v => {
+    svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }));
+    svg.appendChild(svgEl('text', { x: L - 6, y: y(v) + 4, class: 'axis', 'text-anchor': 'end' }, `${v}%`));
+  });
+
+  if (pts.length) {
+    let d = `M ${x(0)} ${y(0)} L ${x(pts[0][0])} ${y(0)}`;
+    pts.forEach(([dx, v], i) => {
+      d += ` L ${x(dx)} ${y(v)}`;
+      const nx = i + 1 < pts.length ? pts[i + 1][0] : lastX;
+      d += ` L ${x(nx)} ${y(v)}`;
+    });
+    const area = d + ` L ${x(lastX)} ${y(0)} Z`;
+    svg.appendChild(svgEl('path', { d: area, class: 'area' }));
+    svg.appendChild(svgEl('path', { d, class: 'line' }));
+    pts.forEach(([dx, v]) => {
+      const date = fmtDate(addDaysISO(currentPlan.currentDate, dx));
+      addTitle(svg.appendChild(svgEl('circle', { cx: x(dx), cy: y(v), r: 9, class: 'hit' })),
+        `${v}% of futures: ready by ${date}`);
+    });
+  }
+
+  /* the buy date, and the exact on-time chance at it */
+  svg.appendChild(svgEl('line', { x1: x(dl), x2: x(dl), y1: T - 4, y2: H - B, class: 'marker' }));
+  const dot = svgEl('circle', { cx: x(dl), cy: y(onTime), r: 5, class: 'mdot' });
+  svg.appendChild(addTitle(dot, `${onTime.toFixed(1)}% ready by the buy date`));
+  const labelRight = x(dl) < W / 2;
+  svg.appendChild(svgEl('text', { x: x(dl) + (labelRight ? 8 : -8), y: Math.max(T + 10, Math.min(H - B - 6, y(onTime) - 8)),
+    class: 'callout', 'text-anchor': labelRight ? 'start' : 'end' }, `${Math.round(onTime)}% by ${fmtDate(g.deadline)}`));
+
+  svg.appendChild(svgEl('text', { x: x(0), y: H - 10, class: 'axis', 'text-anchor': 'start' }, 'Today'));
+  svg.appendChild(svgEl('text', { x: x(dl), y: H - 10, class: 'axis strong', 'text-anchor': 'middle' }, 'Buy date'));
+  if (x(lastX) - x(dl) > 60) {
+    svg.appendChild(svgEl('text', { x: x(lastX), y: H - 10, class: 'axis', 'text-anchor': 'end' },
+      fmtDate(addDaysISO(currentPlan.currentDate, lastX))));
+  }
+  box.appendChild(svg);
+
+  const half = pts.find(pt => pt[1] >= 50);
+  note.textContent = (half ? `Half of the futures have it fully saved by ${fmtDate(addDaysISO(currentPlan.currentDate, half[0]))}. ` : '') +
+    (never > 0 ? `In ${(never / 10).toFixed(1)}% it isn't fully saved by your last goal date. ` : '') +
+    'Each step is 50 futures.';
+}
+
+/* Daily spending vs allowance, with the "usual range" the z-score is measured against. */
+function renderSpendChart(usual, sd, learning) {
+  const box = document.getElementById('spendChart');
+  const legend = document.getElementById('spendLegend');
+  box.innerHTML = '';
+  const p = currentPlan;
+  if (!p) return;
+  const days = Object.keys(historyMap).sort().slice(-20)
+    .map(d => ({ date: d, spent: historyMap[d].spent, limit: historyMap[d].limit, today: false }));
+  days.push({ date: p.currentDate, spent: p.spentToday, limit: p.effCap, today: true });
+
+  const lo = Math.max(0, usual - 2 * sd), hi = usual + 2 * sd;
+  const rawTop = Math.max(1, ...days.map(d => Math.max(d.spent, d.limit)), learning ? 0 : hi);
+  const mag = Math.pow(10, Math.floor(Math.log10(rawTop)));
+  const top = Math.ceil(rawTop / (mag / 2)) * (mag / 2);   /* round up to a clean 1/2/5-style step */
+  const W = 340, H = 180, L = 40, R = 8, T = 10, B = 26;
+  const slot = (W - L - R) / Math.max(days.length, 7);
+  const bw = Math.max(4, Math.min(18, slot - 3));
+  const y = v => T + (1 - v / top) * (H - T - B);
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Daily spending versus allowance' });
+
+  [0, top / 2, top].forEach(v => {
+    svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }));
+    svg.appendChild(svgEl('text', { x: L - 6, y: y(v) + 4, class: 'axis', 'text-anchor': 'end' }, formatShortBaht(Math.round(v))));
+  });
+  if (!learning) {
+    svg.appendChild(addTitle(svgEl('rect', { x: L, width: W - L - R, y: y(hi), height: Math.max(1, y(lo) - y(hi)), class: 'band' }),
+      `Usual range: ${formatBaht(lo)}–${formatBaht(hi)}`));
+  }
+  days.forEach((d, i) => {
+    const cx = L + slot * i + slot / 2;
+    const over = d.spent > d.limit + 0.005;
+    const h = Math.max(d.spent > 0 ? 2 : 0, y(0) - y(d.spent));
+    const bar = svgEl('rect', { x: cx - bw / 2, y: y(0) - h, width: bw, height: h, rx: Math.min(4, bw / 2),
+      class: d.today ? 'sbar today' : (over ? 'sbar over' : 'sbar') });
+    svg.appendChild(addTitle(bar, `${d.today ? 'Today (so far)' : fmtDate(d.date)}: spent ${formatBaht(d.spent)} · allowance ${formatBaht(d.limit)}${over ? ' · over' : ''}`));
+    svg.appendChild(addTitle(svgEl('line', { x1: cx - bw / 2 - 2, x2: cx + bw / 2 + 2, y1: y(d.limit), y2: y(d.limit), class: 'limit' }),
+      `Allowance ${formatBaht(d.limit)}`));
+    svg.appendChild(addTitle(svgEl('rect', { x: cx - slot / 2, y: T, width: slot, height: H - T - B, class: 'hit' }),
+      `${d.today ? 'Today (so far)' : fmtDate(d.date)}: spent ${formatBaht(d.spent)} · allowance ${formatBaht(d.limit)}`));
+  });
+  const lx = i => L + slot * i + slot / 2;
+  svg.appendChild(svgEl('text', { x: lx(0), y: H - 8, class: 'axis', 'text-anchor': 'start' }, fmtDate(days[0].date)));
+  svg.appendChild(svgEl('text', { x: lx(days.length - 1), y: H - 8, class: 'axis strong', 'text-anchor': 'end' }, 'Today'));
+  box.appendChild(svg);
+
+  legend.innerHTML =
+    '<span><i class="key k-ok"></i>Within allowance</span>' +
+    '<span><i class="key k-over"></i>Over allowance</span>' +
+    '<span><i class="key k-today"></i>Today so far</span>' +
+    '<span><i class="key k-limit"></i>Allowance</span>' +
+    (learning ? '' : '<span><i class="key k-band"></i>Usual range</span>');
 }
 
 /* ===== Ask Before You Buy =====
@@ -1381,4 +1640,5 @@ async function buyFromWhatif() {
 }
 
 addSetupGoalRow();
+go(location.hash.slice(1));
 loadAll();

@@ -622,10 +622,14 @@ double gauss_rand(void) {
  * noise == NULL: the user spends exactly the allowance each day (plan check).
  * noise != NULL: each day's spend is allowance * N(mean, sd)   (Monte Carlo).
  * Returns 1 when every goal is funded by its deadline; on_time (optional)
- * receives the per-goal result. */
+ * receives the per-goal result. funded_on (optional) receives, per goal, the
+ * day (counted from start) it became fully saved, or -1 if not by the last
+ * deadline (only complete when on_time is also given: without it the run
+ * stops at the first missed deadline). */
 int simulate_plan(const PlanState *st, long start, double bal, const double *start_saved,
                   const long *deadlines, double save_pct, double debt, int debt_days,
-                  long ease_end, double ease_pct, const SpendNoise *noise, int *on_time) {
+                  long ease_end, double ease_pct, const SpendNoise *noise, int *on_time,
+                  int *funded_on) {
     int n = st->goal_count;
     if (n == 0) return 1;
 
@@ -635,6 +639,7 @@ int simulate_plan(const PlanState *st, long start, double bal, const double *sta
     for (int i = 0; i < n; i++) {
         saved[i] = start_saved[i];
         ok[i] = 1;
+        if (funded_on) funded_on[i] = (saved[i] + 0.005 >= st->goals[i].price) ? 0 : -1;
         if (deadlines[i] > max_dl) max_dl = deadlines[i];
         if (deadlines[i] <= start && saved[i] + 0.005 < st->goals[i].price) {
             ok[i] = 0;
@@ -678,6 +683,8 @@ int simulate_plan(const PlanState *st, long start, double bal, const double *sta
                 double add = (rem_save >= need) ? need : rem_save;
                 saved[i] += add;
                 rem_save -= add;
+                if (funded_on && funded_on[i] < 0 && saved[i] + 0.005 >= st->goals[i].price)
+                    funded_on[i] = (int)(cur - start);
             }
         }
         bal -= spend + (to_lock - rem_save);
@@ -707,7 +714,7 @@ int simulate_plan(const PlanState *st, long start, double bal, const double *sta
 int can_fund_goals_on_schedule(const PlanState *st, long start, double bal,
                                const double *saved, const long *deadlines, double save_pct) {
     return simulate_plan(st, start, bal, saved, deadlines, save_pct,
-                         st->amort_debt, st->amort_days_left, 0, 0.0, NULL, NULL);
+                         st->amort_debt, st->amort_days_left, 0, 0.0, NULL, NULL, NULL);
 }
 
 /* Smallest split for today's pre-payday window that still keeps every deadline
@@ -731,7 +738,7 @@ double find_eased_save_pct(const PlanState *st, long today, long ease_end) {
     }
     for (int pct = 0; pct < (int)st->save_pct; pct++) {
         if (simulate_plan(st, today, st->balance, saved, dls, st->save_pct,
-                          st->amort_debt, st->amort_days_left, ease_end, (double)pct, &stress, NULL))
+                          st->amort_debt, st->amort_days_left, ease_end, (double)pct, &stress, NULL, NULL))
             return (double)pct;
     }
     return st->save_pct;
@@ -814,7 +821,7 @@ int extend_late_goals(PlanState *st, long today) {
         int on_time[MAX_GOALS];
         for (int i = 0; i < st->goal_count; i++) try_dls[i] = late[i] ? today + d : dls[i];
         simulate_plan(st, today, st->balance, saved, try_dls, st->save_pct,
-                      st->amort_debt, st->amort_days_left, 0, 0.0, NULL, on_time);
+                      st->amort_debt, st->amort_days_left, 0, 0.0, NULL, on_time, NULL);
         int ok = 1;
         for (int i = 0; i < st->goal_count; i++) if (late[i] && !on_time[i]) ok = 0;
         if (ok) { found = d; break; }
@@ -1128,7 +1135,7 @@ void whatif_path(const PlanState *cur, const StreakInfo *streaks, const char *mo
     collect_goal_arrays(&buy, saved, dls);
     w->still_ok = simulate_plan(&buy, date_to_days(buy.current_date), buy.balance, saved, dls,
                                 buy.save_pct, buy.amort_debt, buy.amort_days_left, 0, 0.0,
-                                NULL, w->goal_ok);
+                                NULL, w->goal_ok, NULL);
 }
 
 /* Writes the answer as key=value lines (same style as insights.txt). */
@@ -1173,6 +1180,11 @@ void format_whatif(const PlanState *st, const StreakInfo *streaks, double price,
 /* ===================================================================
  * Insights: Monte Carlo forecast + EMA / z-score anomaly + streaks
  * =================================================================== */
+
+static int compare_ints(const void *a, const void *b) {
+    int x = *(const int *)a, y = *(const int *)b;
+    return (x > y) - (x < y);
+}
 
 void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo *s,
                     const HistoryRow *rows, int n) {
@@ -1233,6 +1245,7 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
 
     int success_all = 0;
     int success_goal[MAX_GOALS] = {0};
+    static int funded_runs[MAX_GOALS][MC_ITERATIONS];  /* day each goal got fully saved, per timeline */
     if (st->goal_count > 0) {
         double saved[MAX_GOALS];
         long dls[MAX_GOALS];
@@ -1241,13 +1254,17 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
         srand(MC_SEED); /* fixed seed: same plan gives the same forecast on every refresh */
         for (int it = 0; it < MC_ITERATIONS; it++) {
             int on_time[MAX_GOALS];
+            int funded_on[MAX_GOALS];
             if (simulate_plan(st, today, st->balance, saved, dls, st->save_pct,
                               st->amort_debt, st->amort_days_left,
                               ease_window_end(st, latest_deadline_days(st, today)), m->today_save_pct,
-                              &noise, on_time)) {
+                              &noise, on_time, funded_on)) {
                 success_all++;
             }
-            for (int i = 0; i < st->goal_count; i++) success_goal[i] += on_time[i];
+            for (int i = 0; i < st->goal_count; i++) {
+                success_goal[i] += on_time[i];
+                funded_runs[i][it] = funded_on[i];
+            }
         }
     }
 
@@ -1259,6 +1276,24 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
     fprintf(f, "mc_success_pct=%.1f\n", st->goal_count ? 100.0 * success_all / MC_ITERATIONS : 0.0);
     for (int i = 0; i < st->goal_count; i++) {
         fprintf(f, "mc_goal%d_pct=%.1f\n", i + 1, 100.0 * success_goal[i] / MC_ITERATIONS);
+    }
+    /* For the forecast chart: by which day (from today) are 5%, 10%, ... 100% of
+     * timelines done saving for each goal? -1 = that share never finishes by the
+     * last deadline. Sorting puts the -1s first, so they are moved to the end. */
+    for (int i = 0; i < st->goal_count; i++) {
+        int *runs = funded_runs[i];
+        qsort(runs, MC_ITERATIONS, sizeof(int), compare_ints);
+        int never = 0;
+        while (never < MC_ITERATIONS && runs[never] < 0) never++;
+        fprintf(f, "mc_goal%d_deadline_day=%ld\n", i + 1, date_to_days(st->goals[i].deadline) - today);
+        fprintf(f, "mc_goal%d_never=%d\n", i + 1, never);
+        fprintf(f, "mc_goal%d_cdf=", i + 1);
+        for (int q = 1; q <= 20; q++) {
+            int k = q * MC_ITERATIONS / 20 - 1;      /* the run at this share, among finishers */
+            int day = (k < MC_ITERATIONS - never) ? runs[never + k] : -1;
+            fprintf(f, "%s%d", q > 1 ? "," : "", day);
+        }
+        fprintf(f, "\n");
     }
     fprintf(f, "mc_ratio_mean=%.3f\n", noise.ratio_mean);
     fprintf(f, "mc_ratio_sd=%.3f\n", noise.ratio_sd);
@@ -1381,6 +1416,29 @@ void set_recv_timeout(SOCKET s, int ms) {
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof(timeout));
 }
 
+typedef struct {
+    const char *path;   /* request path, as sent after "GET " */
+    const char *file;
+    const char *type;
+} StaticFile;
+
+static const StaticFile STATIC_FILES[] = {
+    { "/style.css",            "style.css",            "text/css" },
+    { "/app.js",               "app.js",               "application/javascript" },
+    { "/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json" },
+    { "/icon.svg",             "icon.svg",             "image/svg+xml" },
+};
+
+/* The whitelisted file for a request line's path, or NULL. */
+const StaticFile *static_file_for(const char *path_start) {
+    for (size_t i = 0; i < sizeof(STATIC_FILES) / sizeof(STATIC_FILES[0]); i++) {
+        size_t n = strlen(STATIC_FILES[i].path);
+        if (strncmp(path_start, STATIC_FILES[i].path, n) == 0 && path_start[n] == ' ')
+            return &STATIC_FILES[i];
+    }
+    return NULL;
+}
+
 static char g_buffer[BUFFER_SIZE];
 
 int main(void) {
@@ -1433,17 +1491,13 @@ int main(void) {
             send_response(client_socket, "text/html", html);
             free(html);
         }
-        /* The page's stylesheet and script: only these two names, so no other
-         * file in the folder can be fetched. */
-        else if (strncmp(buffer, "GET /style.css ", 15) == 0) {
-            char *css = read_file("style.css");
-            send_response(client_socket, "text/css", css);
-            free(css);
-        }
-        else if (strncmp(buffer, "GET /app.js ", 12) == 0) {
-            char *js = read_file("app.js");
-            send_response(client_socket, "application/javascript", js);
-            free(js);
+        /* The page's own files: only the names in this list can be fetched,
+         * so no other file in the folder is reachable. */
+        else if (strncmp(buffer, "GET /", 5) == 0 && static_file_for(buffer + 4)) {
+            const StaticFile *sf = static_file_for(buffer + 4);
+            char *data = read_file(sf->file);
+            send_response(client_socket, sf->type, data);
+            free(data);
         }
         else if (strncmp(buffer, "GET /plan ", 10) == 0) {
             char *plan = read_file("plan.txt");
