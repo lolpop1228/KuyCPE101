@@ -11,10 +11,11 @@
 #define PORT 8080
 #define BUFFER_SIZE 32768
 #define MAX_GOALS 3
+#define MAX_GOAL_NAME_BYTES 512
 #define MIN_SAVE_PCT 60.0
 
 typedef struct {
-    char name[128];
+    char name[MAX_GOAL_NAME_BYTES];
     double price;
     char deadline[32];
     double saved;
@@ -49,6 +50,16 @@ int is_month_end(const char *date_str) {
     int y, m, d;
     if (sscanf(date_str, "%d-%d-%d", &y, &m, &d) != 3) return 0;
     return (d == days_in_month(y, m));
+}
+
+int is_valid_iso_date(const char *date_str) {
+    int y, m, d;
+    if (!date_str || strlen(date_str) != 10) return 0;
+    if (date_str[4] != '-' || date_str[7] != '-') return 0;
+    if (sscanf(date_str, "%d-%d-%d", &y, &m, &d) != 3) return 0;
+    if (y < 2000 || y > 2100 || m < 1 || m > 12) return 0;
+    if (d < 1 || d > days_in_month(y, m)) return 0;
+    return 1;
 }
 
 int count_days_between_dates(const char *start_date, const char *target_date) {
@@ -144,6 +155,16 @@ void add_days_to_date(const char *date_str, int add_days, char *out_date, size_t
     snprintf(out_date, out_size, "%04d-%02d-%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
 }
 
+void sanitize_goal_name(const char *src, char *dst, size_t dst_size) {
+    size_t j = 0;
+    for (size_t i = 0; src[i] != '\0' && j + 1 < dst_size; i++) {
+        char c = src[i];
+        if (c == '|' || c == '\r' || c == '\n') c = ' ';
+        dst[j++] = c;
+    }
+    dst[j] = '\0';
+}
+
 void append_history(const char *date_str, double spent, double limit, double saved, int overspent_flag) {
     FILE *f = fopen("history.txt", "a");
     if (f) {
@@ -226,7 +247,7 @@ int load_state(PlanState *st) {
     FILE *fp = fopen("plan.txt", "r");
     if (!fp) return 0;
 
-    char line[1024];
+    char line[2048];
     if (!fgets(line, sizeof(line), fp)) {
         fclose(fp);
         return 0;
@@ -246,9 +267,23 @@ int load_state(PlanState *st) {
     if (fg) {
         while (st->goal_count < MAX_GOALS && fgets(line, sizeof(line), fg)) {
             Goal *g = &st->goals[st->goal_count];
-            if (sscanf(line, "%127[^|]|%lf|%31[^|]|%lf|%d|%d|%63[^\n]",
-                       g->name, &g->price, g->deadline, &g->saved,
-                       &g->delayed_days, &g->pending_delay, g->status) >= 4) {
+            char *sp = NULL;
+            char *t_name = strtok_s(line, "|", &sp);
+            char *t_price = strtok_s(NULL, "|", &sp);
+            char *t_dl = strtok_s(NULL, "|", &sp);
+            char *t_saved = strtok_s(NULL, "|", &sp);
+            char *t_del = strtok_s(NULL, "|", &sp);
+            char *t_pend = strtok_s(NULL, "|", &sp);
+            char *t_stat = strtok_s(NULL, "|\r\n", &sp);
+
+            if (t_name && t_price && t_dl && t_saved) {
+                sanitize_goal_name(t_name, g->name, sizeof(g->name));
+                g->price = atof(t_price);
+                snprintf(g->deadline, sizeof(g->deadline), "%s", t_dl);
+                g->saved = atof(t_saved);
+                g->delayed_days = t_del ? atoi(t_del) : 0;
+                g->pending_delay = t_pend ? atoi(t_pend) : 0;
+                snprintf(g->status, sizeof(g->status), "%s", t_stat ? t_stat : "ACTIVE");
                 st->goal_count++;
             }
         }
@@ -335,6 +370,16 @@ int can_fund_goals_on_schedule(const PlanState *st, const char *sim_start_date,
         if (saved[i] + 0.005 < st->goals[i].price) return 0;
     }
     return 1;
+}
+
+int is_secondary_goal_safe_to_buy_now(const PlanState *st, int goal_idx,
+                                      double avail_balance, const double *cur_saved,
+                                      const char *const *dl_ptrs) {
+    if (goal_idx <= 0 || goal_idx >= st->goal_count) return 0;
+    if (cur_saved[goal_idx] + 0.005 < st->goals[goal_idx].price) return 0;
+    if (avail_balance < -0.005) return 0;
+
+    return can_fund_goals_on_schedule(st, st->current_date, avail_balance, cur_saved, dl_ptrs, st->save_pct);
 }
 
 int find_required_save_pct(const PlanState *st, const char *sim_start_date,
@@ -436,7 +481,7 @@ void compute_daily_metrics(const PlanState *st, double *out_daily_100, double *o
             all_ready_to_buy = 0;
             total_goal_needed += (st->goals[i].price - cur_saved[i]);
         } else if (strcmp(st->current_date, st->goals[i].deadline) < 0) {
-            all_ready_to_buy = 0; // Funded early — still waiting for deadline day to arrive
+            all_ready_to_buy = 0;
         }
     }
 
@@ -557,6 +602,16 @@ void save_state(PlanState *st) {
         fclose(fp);
     }
 
+    double cur_saved[MAX_GOALS];
+    const char *dl_ptrs[MAX_GOALS];
+    for (int i = 0; i < st->goal_count; i++) {
+        if (st->goals[i].saved + 0.005 >= st->goals[i].price) {
+            st->goals[i].saved = st->goals[i].price;
+        }
+        cur_saved[i] = st->goals[i].saved;
+        dl_ptrs[i] = st->goals[i].deadline;
+    }
+
     int active_found = 0;
     FILE *fg = fopen("goals.txt", "w");
     if (fg) {
@@ -566,9 +621,10 @@ void save_state(PlanState *st) {
             if (g->saved + 0.005 >= g->price) {
                 g->saved = g->price;
                 g->pending_delay = 0;
-                // Wait until deadline day arrives before buying
                 if (strcmp(st->current_date, g->deadline) >= 0) {
                     strcpy(g->status, "BUY_NOW");
+                } else if (i > 0 && is_secondary_goal_safe_to_buy_now(st, i, st->balance - st->spent_today, cur_saved, dl_ptrs)) {
+                    strcpy(g->status, "BUYABLE_SAFE");
                 } else {
                     strcpy(g->status, "WAIT_DEADLINE");
                 }
@@ -642,58 +698,89 @@ int main() {
         }
         else if (strncmp(buffer, "POST /setup ", 12) == 0) {
             char *body = strstr(buffer, "\r\n\r\n");
-            if (body) {
-                body += 4;
-                PlanState st;
-                memset(&st, 0, sizeof(PlanState));
-
-                char *tok = strtok(body, "|");
-                if (tok) snprintf(st.mode, sizeof(st.mode), "%s", tok);
-                tok = strtok(NULL, "|");
-                if (tok) st.balance = atof(tok);
-                tok = strtok(NULL, "|");
-                if (tok) st.monthly_income = atof(tok);
-                tok = strtok(NULL, "|");
-                if (tok) st.save_pct = atof(tok);
-                if (st.save_pct < MIN_SAVE_PCT) st.save_pct = MIN_SAVE_PCT;
-
-                time_t now = time(NULL);
-                struct tm *t = localtime(&now);
-                snprintf(st.current_date, sizeof(st.current_date), "%04d-%02d-%02d",
-                         t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
-
-                int invalid_past_date = 0;
-                while (st.goal_count < MAX_GOALS) {
-                    char *gname = strtok(NULL, "|");
-                    char *gprice = strtok(NULL, "|");
-                    char *gdl = strtok(NULL, "|\r\n");
-                    if (!gname || !gprice || !gdl) break;
-
-                    // Reject dates that have already passed
-                    if (strcmp(gdl, st.current_date) < 0) {
-                        invalid_past_date = 1;
-                        break;
-                    }
-
-                    Goal *g = &st.goals[st.goal_count];
-                    snprintf(g->name, sizeof(g->name), "%s", gname);
-                    g->price = atof(gprice);
-                    snprintf(g->deadline, sizeof(g->deadline), "%s", gdl);
-                    g->saved = 0.0;
-                    g->delayed_days = 0;
-                    g->pending_delay = 0;
-                    st.goal_count++;
-                }
-
-                if (invalid_past_date) {
-                    send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_PAST_DATE");
-                    closesocket(client_socket);
-                    continue;
-                }
-
-                clear_history();
-                save_state(&st);
+            if (!body) {
+                send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_EMPTY_BODY");
+                closesocket(client_socket);
+                continue;
             }
+            body += 4;
+            PlanState st;
+            memset(&st, 0, sizeof(PlanState));
+
+            char *sp = NULL;
+            char *tok = strtok_s(body, "|", &sp);
+            if (tok) snprintf(st.mode, sizeof(st.mode), "%s", tok);
+            tok = strtok_s(NULL, "|", &sp);
+            if (tok) st.balance = atof(tok);
+            tok = strtok_s(NULL, "|", &sp);
+            if (tok) st.monthly_income = atof(tok);
+            tok = strtok_s(NULL, "|", &sp);
+            if (tok) st.save_pct = atof(tok);
+
+            if (!isfinite(st.balance) || st.balance < 0.0 || !isfinite(st.monthly_income) || st.monthly_income < 0.0) {
+                send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_NEGATIVE_BALANCE");
+                closesocket(client_socket);
+                continue;
+            }
+            if (!isfinite(st.save_pct) || st.save_pct < MIN_SAVE_PCT || st.save_pct > 100.0) {
+                send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_INVALID_SAVE_PCT");
+                closesocket(client_socket);
+                continue;
+            }
+
+            time_t now = time(NULL);
+            struct tm *t = localtime(&now);
+            snprintf(st.current_date, sizeof(st.current_date), "%04d-%02d-%02d",
+                     t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
+
+            const char *err_code = NULL;
+            while (st.goal_count < MAX_GOALS) {
+                char *gname = strtok_s(NULL, "|", &sp);
+                char *gprice = strtok_s(NULL, "|", &sp);
+                char *gdl = strtok_s(NULL, "|\r\n", &sp);
+                if (!gname && !gprice && !gdl) break;
+                if (!gname || !gprice || !gdl) {
+                    err_code = "ERR_MALFORMED_GOAL";
+                    break;
+                }
+
+                double price_val = atof(gprice);
+                if (!isfinite(price_val) || price_val <= 0.0) {
+                    err_code = "ERR_INVALID_PRICE";
+                    break;
+                }
+                if (!is_valid_iso_date(gdl) || strcmp(gdl, st.current_date) < 0) {
+                    err_code = "ERR_PAST_DATE";
+                    break;
+                }
+
+                Goal *g = &st.goals[st.goal_count];
+                sanitize_goal_name(gname, g->name, sizeof(g->name));
+                if (strlen(g->name) == 0) {
+                    err_code = "ERR_EMPTY_GOAL_NAME";
+                    break;
+                }
+                g->price = price_val;
+                snprintf(g->deadline, sizeof(g->deadline), "%s", gdl);
+                g->saved = 0.0;
+                g->delayed_days = 0;
+                g->pending_delay = 0;
+                st.goal_count++;
+            }
+
+            if (err_code != NULL) {
+                send_response_status(client_socket, "400 Bad Request", "text/plain", err_code);
+                closesocket(client_socket);
+                continue;
+            }
+            if (st.goal_count == 0) {
+                send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_NO_GOALS");
+                closesocket(client_socket);
+                continue;
+            }
+
+            clear_history();
+            save_state(&st);
             send_response(client_socket, "text/plain", "OK");
         }
         else if (strncmp(buffer, "POST /import ", 13) == 0) {
@@ -710,7 +797,7 @@ int main() {
                 char *saveptr = NULL;
                 char *line = strtok_s(body, "\r\n", &saveptr);
                 int first_line = 1;
-                int invalid_past_date = 0;
+                const char *err_code = NULL;
 
                 while (line != NULL) {
                     if (first_line) {
@@ -718,15 +805,38 @@ int main() {
                         sscanf(line, "%15[^|]|%lf|%lf|%lf|%31[^|]|%lf|%d",
                                st.mode, &st.balance, &st.monthly_income, &st.save_pct,
                                st.current_date, &st.spent_today, &st.days_passed);
+                        if (!isfinite(st.balance) || st.balance < 0.0 ||
+                            !isfinite(st.monthly_income) || st.monthly_income < 0.0 ||
+                            !isfinite(st.spent_today) || st.spent_today < 0.0) {
+                            err_code = "ERR_NEGATIVE_VALUE";
+                            break;
+                        }
                         if (st.save_pct < MIN_SAVE_PCT) st.save_pct = MIN_SAVE_PCT;
                     } else if (strncmp(line, "GOAL|", 5) == 0 && st.goal_count < MAX_GOALS) {
-                        Goal *g = &st.goals[st.goal_count];
-                        if (sscanf(line + 5, "%127[^|]|%lf|%31[^|]|%lf|%d",
-                                   g->name, &g->price, g->deadline, &g->saved, &g->delayed_days) >= 4) {
-                            if (strcmp(g->deadline, st.current_date) < 0) {
-                                invalid_past_date = 1;
+                        char *gsp = NULL;
+                        char *t_name = strtok_s(line + 5, "|", &gsp);
+                        char *t_price = strtok_s(NULL, "|", &gsp);
+                        char *t_dl = strtok_s(NULL, "|", &gsp);
+                        char *t_saved = strtok_s(NULL, "|", &gsp);
+                        char *t_del = strtok_s(NULL, "|\r\n", &gsp);
+
+                        if (t_name && t_price && t_dl) {
+                            double p_val = atof(t_price);
+                            double s_val = t_saved ? atof(t_saved) : 0.0;
+                            if (!isfinite(p_val) || p_val <= 0.0 || !isfinite(s_val) || s_val < 0.0) {
+                                err_code = "ERR_INVALID_PRICE";
                                 break;
                             }
+                            if (!is_valid_iso_date(t_dl) || strcmp(t_dl, st.current_date) < 0) {
+                                err_code = "ERR_PAST_DATE";
+                                break;
+                            }
+                            Goal *g = &st.goals[st.goal_count];
+                            sanitize_goal_name(t_name, g->name, sizeof(g->name));
+                            g->price = p_val;
+                            snprintf(g->deadline, sizeof(g->deadline), "%s", t_dl);
+                            g->saved = s_val;
+                            g->delayed_days = t_del ? atoi(t_del) : 0;
                             g->pending_delay = 0;
                             st.goal_count++;
                         }
@@ -742,8 +852,8 @@ int main() {
                     line = strtok_s(NULL, "\r\n", &saveptr);
                 }
 
-                if (invalid_past_date) {
-                    send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_PAST_DATE");
+                if (err_code != NULL) {
+                    send_response_status(client_socket, "400 Bad Request", "text/plain", err_code);
                     closesocket(client_socket);
                     continue;
                 }
@@ -757,24 +867,37 @@ int main() {
             PlanState st;
             if (body && load_state(&st) && st.goal_count < MAX_GOALS) {
                 body += 4;
-                char name[128], dl[32];
-                double price;
-                if (sscanf(body, "%127[^|]|%lf|%31s", name, &price, dl) == 3) {
-                    if (strcmp(dl, st.current_date) < 0) {
-                        send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_PAST_DATE");
-                        closesocket(client_socket);
-                        continue;
-                    }
-                    Goal *g = &st.goals[st.goal_count];
-                    snprintf(g->name, sizeof(g->name), "%s", name);
-                    g->price = price;
-                    snprintf(g->deadline, sizeof(g->deadline), "%s", dl);
-                    g->saved = 0.0;
-                    g->delayed_days = 0;
-                    g->pending_delay = 0;
-                    st.goal_count++;
-                    save_state(&st);
+                char *sp = NULL;
+                char *t_name = strtok_s(body, "|", &sp);
+                char *t_price = strtok_s(NULL, "|", &sp);
+                char *t_dl = strtok_s(NULL, "|\r\n", &sp);
+
+                if (!t_name || !t_price || !t_dl) {
+                    send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_MALFORMED_GOAL");
+                    closesocket(client_socket);
+                    continue;
                 }
+                double price = atof(t_price);
+                if (!isfinite(price) || price <= 0.0) {
+                    send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_INVALID_PRICE");
+                    closesocket(client_socket);
+                    continue;
+                }
+                if (!is_valid_iso_date(t_dl) || strcmp(t_dl, st.current_date) < 0) {
+                    send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_PAST_DATE");
+                    closesocket(client_socket);
+                    continue;
+                }
+
+                Goal *g = &st.goals[st.goal_count];
+                sanitize_goal_name(t_name, g->name, sizeof(g->name));
+                g->price = price;
+                snprintf(g->deadline, sizeof(g->deadline), "%s", t_dl);
+                g->saved = 0.0;
+                g->delayed_days = 0;
+                g->pending_delay = 0;
+                st.goal_count++;
+                save_state(&st);
             }
             send_response(client_socket, "text/plain", "OK");
         }
@@ -792,6 +915,46 @@ int main() {
                         st.goals[target] = tmp;
                         save_state(&st);
                     }
+                }
+            }
+            send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /buygoal ", 14) == 0) {
+            char *body = strstr(buffer, "\r\n\r\n");
+            PlanState st;
+            if (body && load_state(&st)) {
+                body += 4;
+                int idx = atoi(body);
+                if (idx >= 0 && idx < st.goal_count) {
+                    Goal *g = &st.goals[idx];
+                    double cur_saved[MAX_GOALS];
+                    const char *dl_ptrs[MAX_GOALS];
+                    for (int i = 0; i < st.goal_count; i++) {
+                        cur_saved[i] = st.goals[i].saved;
+                        dl_ptrs[i] = st.goals[i].deadline;
+                    }
+
+                    int is_funded = (g->saved + 0.005 >= g->price);
+                    int is_deadline_due = (strcmp(st.current_date, g->deadline) >= 0);
+                    int is_safe_early = (idx > 0 && is_secondary_goal_safe_to_buy_now(&st, idx, st.balance - st.spent_today, cur_saved, dl_ptrs));
+
+                    if (!is_funded || (!is_deadline_due && !is_safe_early)) {
+                        send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_NOT_READY_TO_BUY");
+                        closesocket(client_socket);
+                        continue;
+                    }
+
+                    // Deduct purchased item price from tracked balance if still included in cash, then remove from queue
+                    if (st.balance >= g->price - 0.005) {
+                        st.balance -= g->price;
+                        if (st.balance < 0.0) st.balance = 0.0;
+                    }
+
+                    for (int i = idx; i < st.goal_count - 1; i++) {
+                        st.goals[i] = st.goals[i + 1];
+                    }
+                    st.goal_count--;
+                    save_state(&st);
                 }
             }
             send_response(client_socket, "text/plain", "OK");
@@ -839,7 +1002,14 @@ int main() {
             PlanState st;
             if (body && load_state(&st)) {
                 body += 4;
-                st.spent_today += atof(body);
+                char *endptr = NULL;
+                double spend_val = strtod(body, &endptr);
+                if (endptr == body || !isfinite(spend_val) || spend_val <= 0.0) {
+                    send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_INVALID_SPEND");
+                    closesocket(client_socket);
+                    continue;
+                }
+                st.spent_today += spend_val;
                 save_state(&st);
             }
             send_response(client_socket, "text/plain", "OK");
