@@ -593,6 +593,21 @@
       line-height: 1.35;
       display: block;
     }
+    .mock-preset-btn .mock-tests {
+      margin-top: 5px;
+      color: #0f766e;
+      font-weight: 600;
+    }
+    .mock-preset-btn .mock-try {
+      margin-top: 3px;
+      color: #475569;
+      font-style: italic;
+    }
+    .insights-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin: -10px 0 18px;
+    }
     textarea.mock-textarea {
       width: 100%;
       min-height: 95px;
@@ -1009,6 +1024,34 @@
         </div>
       </div>
 
+      <!-- ENGINE INSIGHTS: Monte Carlo, EMA/z-score, weekday & streaks, amortization (all computed in server.c) -->
+      <div class="goals-section-header">
+        <span class="goals-section-title">Engine Insights (computed in C)</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric blue" id="mcCard">
+          <div class="metric-label">Monte Carlo Forecast</div>
+          <div class="metric-val" id="mcVal">—</div>
+          <div class="metric-sub" id="mcSub"></div>
+        </div>
+        <div class="metric green" id="anomalyCard">
+          <div class="metric-label">Spending Speed (EMA + z-score)</div>
+          <div class="metric-val" id="anomalyVal">—</div>
+          <div class="metric-sub" id="anomalySub"></div>
+        </div>
+        <div class="metric amber">
+          <div class="metric-label">Weekday Limit & Streak</div>
+          <div class="metric-val" id="streakVal">—</div>
+          <div class="metric-sub" id="streakSub"></div>
+        </div>
+        <div class="metric purple" id="amortCard">
+          <div class="metric-label">Overspend Payback (Amortized)</div>
+          <div class="metric-val" id="amortVal">—</div>
+          <div class="metric-sub" id="amortSub"></div>
+        </div>
+      </div>
+      <p class="insights-note" id="insightsNote"></p>
+
       <!-- EXPENSE & NEXT DAY ACTION PANEL -->
       <div class="action-panel">
         <div class="action-title">
@@ -1070,17 +1113,58 @@
       <div class="mock-preset-grid">
         <button type="button" class="mock-preset-btn" onclick="loadMockPreset('chill_3goals')">
           <strong>1. Chill 3-Goal Queue</strong>
-          <span>฿8,500 cash + ฿25k/mo salary, 60% Save, 3 goals & 4 days history</span>
+          <span>฿8,500 cash + ฿25k/mo salary, 60% save, 3 goals, 4 days of history.</span>
+          <span class="mock-tests">Tests: priority queue #1→#2→#3, Chill deadline delay, calendar.</span>
+          <span class="mock-try">Try: log ฿300, then Next Day and watch every unfunded deadline move back.</span>
         </button>
 
         <button type="button" class="mock-preset-btn" onclick="loadMockPreset('discipline_over')">
           <strong>2. Discipline Overspend</strong>
-          <span>Strict deadlines (65% Save), overspent today to test % tightening</span>
+          <span>65% save, already ฿380 spent today (well over the cap). The deadline really needs ~88% save, so the forecast starts near 0%.</span>
+          <span class="mock-tests">Tests: Discipline mode + amortized payback (7 days, allowance never below 50%).</span>
+          <span class="mock-try">Try: Next Day. Discipline spreads the overspend over 7 days AND raises the split to keep the deadline; the forecast jumps up.</span>
         </button>
 
         <button type="button" class="mock-preset-btn" onclick="loadMockPreset('pre_payday')">
           <strong>3. Pre-Payday Survival</strong>
-          <span>฿1,000 cash left before month-end ฿25k salary arrives</span>
+          <span>Only ฿1,000 cash until the month-end ฿25k salary.</span>
+          <span class="mock-tests">Tests: two-phase pool (cash ÷ days to payday), payday deposit, ฿0-spend recovery.</span>
+          <span class="mock-try">Try: overspend once to see the pre-payday deficit state.</span>
+        </button>
+
+        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('spike_anomaly')">
+          <strong>4. Spending Spike</strong>
+          <span>14 calm days around ฿150, then ฿600 spent today.</span>
+          <span class="mock-tests">Tests: EMA baseline + z-score anomaly → "Spike today".</span>
+          <span class="mock-try">Try: compare with preset 5, which is a slow ramp-up instead of one spike.</span>
+        </button>
+
+        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('speeding_up')">
+          <strong>5. Speeding Up</strong>
+          <span>11 days at ฿150, then 3 days at ฿400. Nothing spent yet today.</span>
+          <span class="mock-tests">Tests: EMA velocity (fast 3-day EMA ÷ slow 14-day EMA ≥ 1.5×).</span>
+          <span class="mock-try">Try: Next Day with no spending and watch the speed fall back.</span>
+        </button>
+
+        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('monte_carlo_risky')">
+          <strong>6. Monte Carlo: Risky Plan</strong>
+          <span>The plan says "On Track", but history shows spending is uneven (often 50% over).</span>
+          <span class="mock-tests">Tests: Monte Carlo (1,000 timelines) gives about a 56% chance, not 100%.</span>
+          <span class="mock-try">Try: Next Day a few times with no spending and watch the chance climb.</span>
+        </button>
+
+        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('streak_bonus')">
+          <strong>7. No-Spend Streak + Weekdays</strong>
+          <span>7 days within budget; yesterday was a no-spend day.</span>
+          <span class="mock-tests">Tests: streak counter, +10% no-spend bonus, Mon–Thu vs Fri–Sun allowance.</span>
+          <span class="mock-try">Try: Next Day a few times; Fri–Sun allowance is ~1.5× Mon–Thu.</span>
+        </button>
+
+        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('mid_payback')">
+          <strong>8. Mid-Payback (Discipline)</strong>
+          <span>Imported with ฿600 overspend debt and 4 payback days left.</span>
+          <span class="mock-tests">Tests: amortization floor (allowance capped at 50% cut) and debt carry-over.</span>
+          <span class="mock-try">Try: spend under the cap; underspending repays the debt faster.</span>
         </button>
       </div>
 
@@ -1190,6 +1274,7 @@
     let currentPlan = null;
     let currentGoals = [];
     let historyMap = {};
+    let currentInsights = {};
     let calYear = null;
     let calMonth = null;
 
@@ -1227,7 +1312,20 @@
       ERR_EMPTY_GOAL_NAME: "Goal name cannot be empty.",
       ERR_MALFORMED_GOAL: "Goal data could not be parsed. Please keep goal names under 80 characters.",
       ERR_NO_GOALS: "Please add at least one goal.",
-      ERR_NOT_READY_TO_BUY: "This goal is not ready to be marked as bought yet."
+      ERR_NOT_READY_TO_BUY: "This goal is not ready to be marked as bought yet.",
+      ERR_QUEUE_FULL: "The goal queue is full (max 3 goals).",
+      ERR_MALFORMED_PLAN: "Mock data first line must be: mode|balance|income|save%|YYYY-MM-DD|spentToday|daysPassed",
+      ERR_NO_PLAN: "No active plan yet. Start a plan or import mock data first.",
+      ERR_TOO_LARGE: "Request is too large (import fewer history rows).",
+      ERR_EMPTY_BODY: "Request body was empty."
+    };
+
+    const anomalyLabels = {
+      LEARNING: "Learning",
+      NORMAL: "Normal",
+      SPIKE_TODAY: "Spike today",
+      SPIKE_YESTERDAY: "Spike yesterday",
+      SPEEDING_UP: "Speeding up"
     };
 
     const monthNames = [
@@ -1385,7 +1483,8 @@
       }
 
       lines.push(
-        `${data.mode || 'chill'}|${bal}|${inc}|${clampedSave}|${curDate}|${spent}|${data.daysPassed ?? 0}`
+        `${data.mode || 'chill'}|${bal}|${inc}|${clampedSave}|${curDate}|${spent}|${data.daysPassed ?? 0}` +
+        `|${data.baseSavePct ?? clampedSave}|${Math.max(0, data.amortDebt || 0)}|${Math.max(0, data.amortDaysLeft || 0)}`
       );
 
       goalsList.forEach(g => {
@@ -1469,6 +1568,64 @@
             { date: addDaysISO(today, -1), spent: 35, limit: 45, saved: 68, overspent: false }
           ]
         });
+      } else {
+        await loadMoreMockPresets(presetName, today);
+      }
+    }
+
+    // Builds `days` history rows ending yesterday. spentFn(i) gets 0 for the oldest day.
+    function buildHistory(today, days, limit, spentFn) {
+      const rows = [];
+      for (let i = 0; i < days; i++) {
+        const spent = spentFn(i);
+        rows.push({
+          date: addDaysISO(today, i - days),
+          spent,
+          limit,
+          saved: Math.max(0, limit * 1.5 - spent),
+          overspent: spent > limit
+        });
+      }
+      return rows;
+    }
+
+    async function loadMoreMockPresets(presetName, today) {
+      if (presetName === 'spike_anomaly') {
+        await sendImportObject({
+          mode: 'chill', balance: 9000, monthlyIncome: 0, savePct: 60,
+          currentDate: today, spentToday: 600, daysPassed: 14,
+          goals: [{ name: 'Mirrorless Camera', price: 4000, deadline: addDaysISO(today, 40), saved: 1500 }],
+          history: buildHistory(today, 14, 160, i => 140 + ((14 - i) * 37) % 40)
+        });
+      } else if (presetName === 'speeding_up') {
+        await sendImportObject({
+          mode: 'chill', balance: 9000, monthlyIncome: 0, savePct: 60,
+          currentDate: today, spentToday: 0, daysPassed: 14,
+          goals: [{ name: 'Mirrorless Camera', price: 4000, deadline: addDaysISO(today, 40), saved: 1500 }],
+          history: buildHistory(today, 14, 160, i => (i >= 11 ? 400 : 150))
+        });
+      } else if (presetName === 'monte_carlo_risky') {
+        await sendImportObject({
+          mode: 'chill', balance: 6000, monthlyIncome: 0, savePct: 60,
+          currentDate: today, spentToday: 0, daysPassed: 10,
+          goals: [{ name: 'Concert Ticket', price: 3750, deadline: addDaysISO(today, 21), saved: 300 }],
+          history: buildHistory(today, 10, 150, i => { const k = 10 - i; return k % 3 === 0 ? 230 : (k % 2 ? 150 : 110); })
+        });
+      } else if (presetName === 'streak_bonus') {
+        await sendImportObject({
+          mode: 'chill', balance: 7000, monthlyIncome: 0, savePct: 60,
+          currentDate: today, spentToday: 0, daysPassed: 7,
+          goals: [{ name: 'Nintendo Switch', price: 3000, deadline: addDaysISO(today, 30), saved: 400 }],
+          history: buildHistory(today, 7, 100, i => (i === 6 ? 0 : 60 + i * 5))
+        });
+      } else if (presetName === 'mid_payback') {
+        await sendImportObject({
+          mode: 'discipline', balance: 8000, monthlyIncome: 0, savePct: 60,
+          currentDate: today, spentToday: 0, daysPassed: 5,
+          amortDebt: 600, amortDaysLeft: 4,
+          goals: [{ name: 'Gaming Mouse', price: 2500, deadline: addDaysISO(today, 30), saved: 600 }],
+          history: buildHistory(today, 5, 110, i => (i === 2 ? 300 : 80))
+        });
       }
     }
 
@@ -1527,7 +1684,7 @@
     async function markGoalAsBought(idx) {
       const g = currentGoals[idx];
       if (!g) return;
-      const ok = confirm(`Mark "${g.name}" (${formatBaht(g.price)}) as bought?\n\nThis will complete the goal, deduct ${formatBaht(g.price)} from your tracked cash balance, and remove it from the active queue.`);
+      const ok = confirm(`Mark "${g.name}" (${formatBaht(g.price)}) as bought?\n\nIt is paid from the goal's own locked fund (your cash on hand does not change), and the goal leaves the queue.`);
       if (!ok) return;
 
       const res = await fetch('/buygoal', { method: 'POST', body: String(idx) });
@@ -1540,6 +1697,10 @@
     }
 
     async function deleteGoal(idx) {
+      const g = currentGoals[idx];
+      if (!g) return;
+      const ok = confirm(`Remove "${g.name}" from the queue?\n\nIts locked ${formatBaht(g.saved)} goes back into your cash on hand.`);
+      if (!ok) return;
       await fetch('/delgoal', { method: 'POST', body: String(idx) });
       loadAll();
     }
@@ -1666,10 +1827,11 @@
     }
 
     async function loadAll() {
-      const [planRes, goalsRes, histRes] = await Promise.all([
+      const [planRes, goalsRes, histRes, insRes] = await Promise.all([
         fetch('/plan'),
         fetch('/goals'),
-        fetch('/history')
+        fetch('/history'),
+        fetch('/insights')
       ]);
 
       const planText = (await planRes.text()).trim();
@@ -1699,8 +1861,23 @@
         previewDiscPct: parseInt(parts[17]),
         spendCushion: parseFloat(parts[18]),
         daysToPayday: parseInt(parts[19]),
-        status: parts[20]
+        status: parts[20],
+        baseSavePct: parseFloat(parts[21] ?? parts[3]),
+        amortDebt: parseFloat(parts[22] ?? 0),
+        amortDaysLeft: parseInt(parts[23] ?? 0),
+        weekdayWeight: parseFloat(parts[24] ?? 1),
+        planCap: parseFloat(parts[25] ?? parts[13]),
+        bonus: parseFloat(parts[26] ?? 0),
+        installment: parseFloat(parts[27] ?? 0),
+        previewDebt: parseFloat(parts[28] ?? 0),
+        previewAmortDays: parseInt(parts[29] ?? 0)
       };
+
+      currentInsights = {};
+      (await insRes.text()).trim().split('\n').forEach(line => {
+        const eq = line.indexOf('=');
+        if (eq > 0) currentInsights[line.slice(0, eq)] = line.slice(eq + 1);
+      });
 
       const goalsText = (await goalsRes.text()).trim();
       currentGoals = [];
@@ -1858,9 +2035,13 @@
       spendMetricCard.className = p.effCap <= 0.005 ? 'metric amber' : 'metric green';
       document.getElementById('spendLabel').textContent = `Spend / Day (${p.spendPct}%)`;
       document.getElementById('dailySpendDisplay').textContent = formatBaht(p.effCap);
-      document.getElementById('spendSub').textContent = (p.daysToPayday > 0)
+      const capParts = [(p.daysToPayday > 0)
         ? `Phase 1: ${p.spendPct}% of cash until payday`
-        : `${p.spendPct}% of ${formatBaht(p.daily100)}`;
+        : `${p.spendPct}% of ${formatBaht(p.daily100)}`];
+      capParts.push(`${currentInsights.weekday || ''} ×${p.weekdayWeight.toFixed(2)}`);
+      if (p.bonus > 0.005) capParts.push(`+${formatBaht(p.bonus)} no-spend bonus`);
+      if (p.installment > 0.005) capParts.push(`−${formatBaht(p.installment)} payback`);
+      document.getElementById('spendSub').textContent = capParts.join(' • ');
 
       const isOverToday = p.spentToday > p.effCap + 0.005;
       const spentCard = document.getElementById('spentTodayCard');
@@ -1899,10 +2080,14 @@
       } else if (isOverToday) {
         if (p.mode === 'discipline') {
           nextDayBtn.className = 'btn btn-nextday discipline-warn';
-          nextDayBtn.innerHTML = `<span>Next Day (Discipline) → Shift to ${p.previewDiscPct}% Save / ${100 - p.previewDiscPct}% Spend${p.pendingDelay > 0 ? ` (+${p.pendingDelay}d)` : ''}</span>`;
+          nextDayBtn.innerHTML = p.pendingDelay > 0
+            ? `<span>Next Day (Discipline) → 100% Save + ${p.pendingDelay}d Delay</span>`
+            : `<span>Next Day (Discipline) → Pay Back ${formatBaht(p.previewDebt)} Over ${p.previewAmortDays} Days</span>`;
         } else {
           nextDayBtn.className = 'btn btn-nextday delay-warn';
-          nextDayBtn.innerHTML = `<span>Next Day (Chill) → Review Delay (+${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'})</span>`;
+          nextDayBtn.innerHTML = p.pendingDelay > 0
+            ? `<span>Next Day (Chill) → Review Delay (+${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'})</span>`
+            : `<span>Next Day (Chill) → Review (No Delay Needed)</span>`;
         }
       } else {
         nextDayBtn.innerHTML = '<span>Next Day → Review & Lock Today\'s Progress</span>';
@@ -1921,12 +2106,21 @@
             alertTitle.textContent = `Discipline Mode: Tightened to 100% Save / 0% Spend (฿0/day) + ${p.pendingDelay}d Delay`;
             alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Because even <strong>100% Save / 0% Spend (฿0.00/day)</strong> cannot hit the original date, tomorrow sets <strong>฿0.00/day</strong> spend and delays by <strong>+${p.pendingDelay}d</strong>. Your Spendable Cushion is still <strong>${formatBaht(p.spendCushion)}</strong> (not failed).`;
           } else {
-            alertTitle.textContent = `Discipline Mode: Split Will Tighten to ${p.previewDiscPct}% Save / ${newSpendPct}% Spend`;
-            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Rolling to tomorrow keeps all deadlines locked and changes your split from <strong>${p.savePct}%/${p.spendPct}%</strong> to <strong>${p.previewDiscPct}% Save / ${newSpendPct}% Spend</strong>.`;
+            const perDay = p.previewAmortDays > 0 ? p.previewDebt / p.previewAmortDays : 0;
+            const splitNote = (p.previewDiscPct !== Math.ceil(p.savePct))
+              ? ` Your split also moves to <strong>${p.previewDiscPct}% Save / ${newSpendPct}% Spend</strong> until the payback is done.`
+              : ` Your split stays at <strong>${p.savePct}% / ${p.spendPct}%</strong>.`;
+            alertTitle.textContent = `Discipline Mode: ${formatBaht(p.previewDebt)} Will Be Paid Back Over ${p.previewAmortDays} Days`;
+            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Instead of cutting tomorrow to ฿0, the overspend is spread over the next <strong>${p.previewAmortDays} days</strong> (about <strong>${formatBaht(perDay)}/day</strong> less, never below half of a normal day). Deadlines stay locked.${splitNote}`;
           }
         } else {
-          alertTitle.textContent = `Chill Mode: Overspent Today — Deadlines Will Delay by +${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'}`;
-          alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Rolling to tomorrow keeps your <strong>${formatBaht(totalGoalsSaved)}</strong> locked fund safe and pushes uncompleted goal deadlines back by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`;
+          if (p.pendingDelay > 0) {
+            alertTitle.textContent = `Chill Mode: Overspent Today — Deadlines Will Delay by +${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'}`;
+            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Rolling to tomorrow keeps your <strong>${formatBaht(totalGoalsSaved)}</strong> locked fund safe and pushes uncompleted goal deadlines back by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`;
+          } else {
+            alertTitle.textContent = 'Chill Mode: Overspent Today — Plan Still Hits Every Deadline';
+            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, but your plan has enough slack, so no deadline needs to move.`;
+          }
         }
       } else if (p.status === 'PRE_PAYDAY_DEFICIT') {
         alertHero.style.display = 'block';
@@ -1967,7 +2161,48 @@
         readyReason.innerHTML = `Every goal in your priority queue is 100% funded (<strong>${formatBaht(totalGoalsSaved)}</strong> locked) and has reached its buy date! Click <strong>Mark as Bought</strong> on each item to complete it.`;
       }
 
+      renderInsights(p);
       renderCalendar();
+    }
+
+    function renderInsights(p) {
+      const ins = currentInsights;
+      const num = k => parseFloat(ins[k] ?? '0');
+
+      // Monte Carlo
+      const mc = num('mc_success_pct');
+      document.getElementById('mcCard').className = 'metric ' + (mc >= 80 ? 'blue' : mc >= 50 ? 'amber' : 'red');
+      document.getElementById('mcVal').textContent = `${Math.round(mc * 10)} in 1,000`;
+      const perGoal = currentGoals.map((g, i) => `#${i + 1} ${Math.round(num(`mc_goal${i + 1}_pct`))}%`).join(' • ');
+      document.getElementById('mcSub').textContent = (ins.mc_assumed === '1')
+        ? `Timelines hitting every deadline (${perGoal}). Under 3 days of history: assumed spend = 100% ± 30% of cap.`
+        : `Timelines hitting every deadline (${perGoal}). Your spend ≈ ${Math.round(num('mc_ratio_mean') * 100)}% ± ${Math.round(num('mc_ratio_sd') * 100)}% of cap.`;
+
+      // EMA + z-score
+      const an = ins.anomaly || 'LEARNING';
+      document.getElementById('anomalyCard').className = 'metric ' + (an === 'NORMAL' || an === 'LEARNING' ? 'green' : 'red');
+      document.getElementById('anomalyVal').textContent = anomalyLabels[an] || an;
+      document.getElementById('anomalySub').textContent = (an === 'LEARNING')
+        ? `Needs 5 days of history (have ${ins.history_days || 0}).`
+        : `Speed ×${num('velocity').toFixed(2)} (3-day ${formatBaht(num('ema_fast'))} vs normal ${formatBaht(num('ema_slow'))}) • z today ${num('z_today').toFixed(1)}`;
+
+      // Weekday + streak
+      document.getElementById('streakVal').textContent = `${ins.streak || 0}-day streak`;
+      document.getElementById('streakSub').textContent =
+        `${ins.weekday || ''} allowance ×${num('weekday_weight').toFixed(2)} (Mon–Thu tighter, Fri–Sun looser) • best ${ins.best_streak || 0} • ${ins.no_spend_days || 0} no-spend day(s)` +
+        (num('bonus_today') > 0.005 ? ` • +${formatBaht(num('bonus_today'))} bonus today` : '');
+
+      // Amortization
+      const debt = num('amort_debt');
+      document.getElementById('amortVal').textContent = debt > 0.005 ? formatBaht(debt) : 'None';
+      document.getElementById('amortSub').textContent = (p.mode !== 'discipline')
+        ? 'Discipline mode only. Chill mode moves deadlines instead.'
+        : (debt > 0.005
+          ? `−${formatBaht(num('amort_installment'))} today • ${ins.amort_days_left} day(s) left • never below 50% of a normal day`
+          : 'No overspend to pay back.');
+
+      document.getElementById('insightsNote').textContent =
+        'Forecast: 1,000 random futures where each day\'s spending varies like your history. Deadlines are checked as they are now (Chill delays are not applied; Discipline payback is). A fixed random seed keeps the number steady between refreshes.';
     }
 
     function openNextDayConfirm() {
@@ -2002,8 +2237,8 @@
         </div>
         ${(isOverspent && p.mode === 'discipline') ? `
         <div class="summary-row highlight-purple">
-          <span>Tomorrow's Updated Split</span>
-          <strong>${p.previewDiscPct}% Save / ${newDiscSpend}% Spend</strong>
+          <span>Payback Plan (Amortized)</span>
+          <strong>${formatBaht(p.previewDebt)} over ${p.previewAmortDays} days • ${p.previewDiscPct}% / ${newDiscSpend}%</strong>
         </div>` : ''}
         ${tomorrowIsPayday ? `
         <div class="summary-row highlight-green">
@@ -2033,14 +2268,16 @@
           noticeEl.className = 'modal-notice discipline';
           noticeEl.innerHTML = p.pendingDelay > 0
             ? `<strong>Discipline Mode (100% Save / 0% Spend + Delay):</strong> Overspending by <strong>${formatBaht(Math.abs(p.leftToday))}</strong> made the original deadline impossible even at ฿0.00/day spend. Tomorrow sets <strong>100% Save / 0% Spend</strong> and delays by <strong>+${p.pendingDelay}d</strong>.`
-            : `<strong>Discipline Mode Active:</strong> Because you overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, tomorrow's split tightens from <strong>${p.savePct}%/${p.spendPct}%</strong> to <strong>${p.previewDiscPct}% Save / ${newDiscSpend}% Spend</strong> so your deadlines stay locked.`;
+            : `<strong>Discipline Mode Active:</strong> You overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. The <strong>${formatBaht(p.previewDebt)}</strong> payback is spread over the next <strong>${p.previewAmortDays} days</strong>, so no single day drops to ฿0 and your deadlines stay locked.`;
           confirmBtn.className = 'btn btn-confirm-discipline';
-          confirmBtn.innerHTML = `Confirm (${p.previewDiscPct}%/${newDiscSpend}%) & Next Day →`;
+          confirmBtn.innerHTML = `Confirm Payback Plan & Next Day →`;
         } else {
           noticeEl.className = 'modal-notice warn';
-          noticeEl.innerHTML = `<strong>Chill Mode Active:</strong> Because you overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, your Save % stays at <strong>${p.savePct}%</strong> and uncompleted goal deadlines push forward by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`;
+          noticeEl.innerHTML = p.pendingDelay > 0
+            ? `<strong>Chill Mode Active:</strong> Because you overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, your Save % stays at <strong>${p.savePct}%</strong> and uncompleted goal deadlines push forward by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`
+            : `<strong>Chill Mode Active:</strong> You overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, but no deadline needs to move.`;
           confirmBtn.className = 'btn btn-confirm-danger';
-          confirmBtn.innerHTML = `Confirm Delay (+${p.pendingDelay}d) & Next Day →`;
+          confirmBtn.innerHTML = p.pendingDelay > 0 ? `Confirm Delay (+${p.pendingDelay}d) & Next Day →` : `Confirm & Next Day →`;
         }
       } else {
         noticeEl.className = 'modal-notice';

@@ -1,0 +1,8 @@
+# Local Linux build (shim headers, build script, binary) - not shipped
+.linux-build/
+
+# Runtime state written by the server
+plan.txt
+goals.txt
+history.txt
+insights.txt
