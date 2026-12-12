@@ -67,6 +67,12 @@
       font-weight: 800;
       font-size: 16px;
     }
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .mode-switch-bar {
       display: flex;
       align-items: center;
@@ -94,6 +100,22 @@
     .mode-pill-btn.active-discipline {
       background: #7c3aed;
       color: white;
+    }
+    .btn-reset-plan {
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #dc2626;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-reset-plan:hover {
+      background: #fee2e2;
+      border-color: #fca5a5;
     }
 
     .card {
@@ -906,9 +928,14 @@
         <div class="brand-icon">฿</div>
         <span>PocketGoal</span>
       </div>
-      <div class="mode-switch-bar" id="topModeBar" style="display:none;">
-        <button type="button" class="mode-pill-btn" id="pillChill" onclick="switchActiveMode('chill')">Chill Mode</button>
-        <button type="button" class="mode-pill-btn" id="pillDiscipline" onclick="switchActiveMode('discipline')">Discipline Mode</button>
+      <div class="topbar-controls" id="topModeBar" style="display:none;">
+        <div class="mode-switch-bar">
+          <button type="button" class="mode-pill-btn" id="pillChill" onclick="switchActiveMode('chill')">Chill Mode</button>
+          <button type="button" class="mode-pill-btn" id="pillDiscipline" onclick="switchActiveMode('discipline')">Discipline Mode</button>
+        </div>
+        <button type="button" class="btn-reset-plan" onclick="resetPlan()" title="Cancel current tracking and start fresh">
+          × Reset Plan
+        </button>
       </div>
     </div>
 
@@ -1073,7 +1100,7 @@
     </div>
 
     <!-- SETUP CARD -->
-    <div class="card">
+    <div class="card" id="setupCard">
       <h3 style="margin:0 0 4px; font-size:18px;">1. Choose Your Saving Mode Before Calculating</h3>
       <p style="margin:0; font-size:13px; color:var(--muted);">
         Decide how PocketGoal handles overspending before starting your plan.
@@ -1298,6 +1325,35 @@
     function toggleCustomMockBox() {
       const box = document.getElementById('customMockBox');
       box.style.display = (box.style.display === 'none') ? 'block' : 'none';
+    }
+
+    async function resetPlan() {
+      const ok = confirm("Cancel your current tracking plan and reset everything?\n\nThis will clear your active goals, locked savings progress, and calendar history so you can start over.");
+      if (!ok) return;
+
+      await fetch('/reset', { method: 'POST', body: 'reset' });
+
+      currentPlan = null;
+      currentGoals = [];
+      historyMap = {};
+      calYear = null;
+      calMonth = null;
+
+      document.getElementById('dashboard').style.display = 'none';
+      document.getElementById('calendarCard').style.display = 'none';
+      document.getElementById('topModeBar').style.display = 'none';
+
+      document.getElementById('balance').value = '';
+      document.getElementById('monthlyIncome').value = '0';
+      document.getElementById('savePct').value = '60';
+      previewSplit();
+      selectSetupMode('chill');
+
+      const container = document.getElementById('setupGoalRows');
+      container.innerHTML = '';
+      addSetupGoalRow();
+
+      document.getElementById('setupCard').scrollIntoView({ behavior: 'smooth' });
     }
 
     async function sendImportObject(data) {
@@ -1738,7 +1794,7 @@
       const queueEl = document.getElementById('goalQueueList');
       queueEl.innerHTML = '';
       if (currentGoals.length === 0) {
-        queueEl.innerHTML = `<div style="padding:14px; border:1px dashed #cbd5e1; border-radius:12px; font-size:13px; color:#64748b; text-align:center;">All goals in your queue have been completed! Add another goal below to start saving again.</div>`;
+        queueEl.innerHTML = `<div style="padding:14px; border:1px dashed #cbd5e1; border-radius:12px; font-size:13px; color:#64748b; text-align:center;">All goals in your queue have been completed! Add another goal below or click <strong>Reset Plan</strong> at the top to start fresh.</div>`;
       }
 
       currentGoals.forEach((g, idx) => {
@@ -1837,7 +1893,7 @@
 
       nextDayBtn.disabled = (p.daysLeft === 0 || currentGoals.length === 0);
       if (currentGoals.length === 0) {
-        nextDayBtn.innerHTML = '<span>Add a Goal to Resume Daily Tracking</span>';
+        nextDayBtn.innerHTML = '<span>Add a Goal or Click Reset Plan Above</span>';
       } else if (p.daysLeft === 0) {
         nextDayBtn.innerHTML = '<span>Deadline Day Reached — Click "Mark as Bought" Above!</span>';
       } else if (isOverToday) {

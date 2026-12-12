@@ -696,6 +696,12 @@ int main() {
             send_response(client_socket, "text/plain", hist);
             free(hist);
         }
+        else if (strncmp(buffer, "POST /reset ", 12) == 0) {
+            remove("plan.txt");
+            remove("goals.txt");
+            remove("history.txt");
+            send_response(client_socket, "text/plain", "OK");
+        }
         else if (strncmp(buffer, "POST /setup ", 12) == 0) {
             char *body = strstr(buffer, "\r\n\r\n");
             if (!body) {
@@ -944,7 +950,6 @@ int main() {
                         continue;
                     }
 
-                    // Deduct purchased item price from tracked balance if still included in cash, then remove from queue
                     if (st.balance >= g->price - 0.005) {
                         st.balance -= g->price;
                         if (st.balance < 0.0) st.balance = 0.0;
