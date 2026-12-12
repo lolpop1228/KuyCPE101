@@ -1317,8 +1317,33 @@
       ERR_MALFORMED_PLAN: "Mock data first line must be: mode|balance|income|save%|YYYY-MM-DD|spentToday|daysPassed",
       ERR_NO_PLAN: "No active plan yet. Start a plan or import mock data first.",
       ERR_TOO_LARGE: "Request is too large (import fewer history rows).",
-      ERR_EMPTY_BODY: "Request body was empty."
+      ERR_EMPTY_BODY: "Request body was empty.",
+      ERR_DEADLINE_TOO_FAR: "Target date is too far away. Please choose a date within 5 years.",
+      ERR_DEADLINE_REACHED: "The last deadline has been reached, so there is no next day to plan.",
+      ERR_BAD_GOAL_INDEX: "That goal no longer exists. The page has been refreshed.",
+      ERR_BAD_REQUEST: "The server could not understand that request.",
+      ERR_FORBIDDEN: "The server refused the request. Open the app at http://localhost:8080.",
+      ERR_WRITE_FAILED: "The server could not save your data. Check that the app folder is writable.",
+      ERR_NETWORK: "Cannot reach the PocketGoal server. Is app.exe still running?"
     };
+
+    /* POSTs to the server and reports any failure. Returns true on success. */
+    async function postAction(path, body, failPrefix) {
+      let res;
+      try {
+        res = await fetch(path, { method: 'POST', body });
+      } catch (err) {
+        alert(backendErrorMessages.ERR_NETWORK);
+        return false;
+      }
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `${failPrefix} (${code || res.status}).`);
+        if (code === 'ERR_BAD_GOAL_INDEX') loadAll();
+        return false;
+      }
+      return true;
+    }
 
     const anomalyLabels = {
       LEARNING: "Learning",
@@ -1429,7 +1454,7 @@
       const ok = confirm("Cancel your current tracking plan and reset everything?\n\nThis will clear your active goals, locked savings progress, and calendar history so you can start over.");
       if (!ok) return;
 
-      await fetch('/reset', { method: 'POST', body: 'reset' });
+      if (!await postAction('/reset', 'reset', 'Could not reset the plan')) return;
 
       currentPlan = null;
       currentGoals = [];
@@ -1496,12 +1521,7 @@
         lines.push(`HIST|${h.date}|${h.spent}|${h.limit}|${h.saved}|${h.overspent ? 1 : 0}`);
       });
 
-      const res = await fetch('/import', { method: 'POST', body: lines.join('\n') });
-      if (!res.ok) {
-        const code = (await res.text()).trim();
-        alert(backendErrorMessages[code] || `Import rejected (${code}).`);
-        return;
-      }
+      if (!await postAction('/import', lines.join('\n'), 'Import rejected')) return;
       calYear = null;
       calMonth = null;
       loadAll();
@@ -1643,12 +1663,7 @@
           alert("Invalid JSON format: " + err.message);
         }
       } else {
-        const res = await fetch('/import', { method: 'POST', body: raw });
-        if (!res.ok) {
-          const code = (await res.text()).trim();
-          alert(backendErrorMessages[code] || `Import rejected (${code}).`);
-          return;
-        }
+        if (!await postAction('/import', raw, 'Import rejected')) return;
         calYear = null;
         calMonth = null;
         loadAll();
@@ -1667,18 +1682,16 @@
     }
 
     async function switchActiveMode(mode) {
-      await fetch('/setmode', { method: 'POST', body: mode });
-      loadAll();
+      if (await postAction('/setmode', mode, 'Could not switch mode')) loadAll();
     }
 
     async function applyKeepFundResplit(newSavePct) {
-      await fetch('/resplit', { method: 'POST', body: String(Math.max(MIN_SAVE_PCT, newSavePct)) });
-      loadAll();
+      const body = String(Math.max(MIN_SAVE_PCT, newSavePct));
+      if (await postAction('/resplit', body, 'Could not change the split')) loadAll();
     }
 
     async function moveGoal(idx, dir) {
-      await fetch('/movegoal', { method: 'POST', body: `${idx}|${dir}` });
-      loadAll();
+      if (await postAction('/movegoal', `${idx}|${dir}`, 'Could not move goal')) loadAll();
     }
 
     async function markGoalAsBought(idx) {
@@ -1687,13 +1700,7 @@
       const ok = confirm(`Mark "${g.name}" (${formatBaht(g.price)}) as bought?\n\nIt is paid from the goal's own locked fund (your cash on hand does not change), and the goal leaves the queue.`);
       if (!ok) return;
 
-      const res = await fetch('/buygoal', { method: 'POST', body: String(idx) });
-      if (!res.ok) {
-        const code = (await res.text()).trim();
-        alert(backendErrorMessages[code] || `Could not mark goal as bought (${code}).`);
-        return;
-      }
-      loadAll();
+      if (await postAction('/buygoal', String(idx), 'Could not mark goal as bought')) loadAll();
     }
 
     async function deleteGoal(idx) {
@@ -1701,8 +1708,7 @@
       if (!g) return;
       const ok = confirm(`Remove "${g.name}" from the queue?\n\nIts locked ${formatBaht(g.saved)} goes back into your cash on hand.`);
       if (!ok) return;
-      await fetch('/delgoal', { method: 'POST', body: String(idx) });
-      loadAll();
+      if (await postAction('/delgoal', String(idx), 'Could not remove goal')) loadAll();
     }
 
     async function addNewGoalToQueue() {
@@ -1733,12 +1739,7 @@
         return;
       }
 
-      const res = await fetch('/addgoal', { method: 'POST', body: `${name}|${priceVal}|${dl}` });
-      if (!res.ok) {
-        const code = (await res.text()).trim();
-        alert(backendErrorMessages[code] || `Could not add goal (${code}).`);
-        return;
-      }
+      if (!await postAction('/addgoal', `${name}|${priceVal}|${dl}`, 'Could not add goal')) return;
       document.getElementById('addGoalName').value = '';
       document.getElementById('addGoalPrice').value = '';
       document.getElementById('addGoalDeadline').value = '';
@@ -1826,19 +1827,30 @@
       }
     }
 
+    function showNoPlan() {
+      currentPlan = null;
+      document.getElementById('dashboard').style.display = 'none';
+      document.getElementById('calendarCard').style.display = 'none';
+      document.getElementById('topModeBar').style.display = 'none';
+    }
+
     async function loadAll() {
-      const [planRes, goalsRes, histRes, insRes] = await Promise.all([
-        fetch('/plan'),
-        fetch('/goals'),
-        fetch('/history'),
-        fetch('/insights')
-      ]);
+      let texts;
+      try {
+        const responses = await Promise.all(['/plan', '/goals', '/history', '/insights'].map(u => fetch(u)));
+        texts = await Promise.all(responses.map(r => (r.ok ? r.text() : '')));
+      } catch (err) {
+        alert(backendErrorMessages.ERR_NETWORK);
+        return;
+      }
+      const [planRaw, goalsRaw, histRaw, insRaw] = texts;
 
-      const planText = (await planRes.text()).trim();
-      if (!planText) return;
-
+      const planText = planRaw.trim();
       const parts = planText.split('|');
-      if (parts.length < 21) return;
+      if (!planText || parts.length < 21) {
+        showNoPlan();
+        return;
+      }
 
       currentPlan = {
         mode: parts[0],
@@ -1874,12 +1886,12 @@
       };
 
       currentInsights = {};
-      (await insRes.text()).trim().split('\n').forEach(line => {
+      insRaw.trim().split('\n').forEach(line => {
         const eq = line.indexOf('=');
         if (eq > 0) currentInsights[line.slice(0, eq)] = line.slice(eq + 1);
       });
 
-      const goalsText = (await goalsRes.text()).trim();
+      const goalsText = goalsRaw.trim();
       currentGoals = [];
       if (goalsText) {
         goalsText.split('\n').forEach(line => {
@@ -1898,7 +1910,7 @@
         });
       }
 
-      const histText = (await histRes.text()).trim();
+      const histText = histRaw.trim();
       historyMap = {};
       if (histText) {
         histText.split('\n').forEach(line => {
@@ -2297,7 +2309,7 @@
 
     async function confirmAndAdvance() {
       closeConfirmModal();
-      await fetch('/newday', { method: 'POST', body: 'next' });
+      if (!await postAction('/newday', 'next', 'Could not close the day')) return;
       calYear = null;
       calMonth = null;
       loadAll();
@@ -2358,12 +2370,7 @@
       }
 
       const payload = `${selectedSetupMode}|${balanceVal}|${monthlyIncomeVal}|${savePct}|${goalTokens.join('|')}`;
-      const res = await fetch('/setup', { method: 'POST', body: payload });
-      if (!res.ok) {
-        const code = (await res.text()).trim();
-        alert(backendErrorMessages[code] || `Could not start plan (${code}).`);
-        return;
-      }
+      if (!await postAction('/setup', payload, 'Could not start plan')) return;
       calYear = null;
       calMonth = null;
       loadAll();
@@ -2377,20 +2384,14 @@
         alert("Expense amount must be a finite number greater than 0 (negative or zero expenses are not allowed).");
         return;
       }
-      const res = await fetch('/spend', { method: 'POST', body: String(valNum) });
-      if (!res.ok) {
-        const code = (await res.text()).trim();
-        alert(backendErrorMessages[code] || `Could not log expense (${code}).`);
-        return;
-      }
+      if (!await postAction('/spend', String(valNum), 'Could not log expense')) return;
       document.getElementById('spendInput').value = '';
       loadAll();
     }
 
     async function quickSpend(amount) {
       if (!Number.isFinite(amount) || amount <= 0) return;
-      const res = await fetch('/spend', { method: 'POST', body: String(amount) });
-      if (res.ok) loadAll();
+      if (await postAction('/spend', String(amount), 'Could not log expense')) loadAll();
     }
 
     addSetupGoalRow();

@@ -73,6 +73,17 @@ The overspend is **paid back over the next 7 days** instead of being taken out o
 * Adding to a full queue gives `ERR_QUEUE_FULL` instead of failing silently.
 * A rejected import no longer wipes the current history.
 * Requests up to 256 KB are accepted. Anything larger gets `413 ERR_TOO_LARGE` instead of being silently cut off.
+* Goal deadlines can be at most ~5 years ahead (`MAX_PLAN_DAYS`, `ERR_DEADLINE_TOO_FAR`), so every request stays fast.
+* Every action endpoint reports failure with a code (e.g. `ERR_BAD_GOAL_INDEX`, `ERR_NO_PLAN`) instead of replying `OK` when it did nothing. The page shows the message, and also says so when the server can't be reached.
+
+### 1.11 Local-Only Server & Safe Saving
+* The server listens on `127.0.0.1` only, so other devices on the network can't reach it.
+* Requests must have `Host: localhost:8080` (or `127.0.0.1:8080`). If the browser sends an `Origin`, it must be the same. Other websites therefore can't reset or change the plan through your browser (`403 ERR_FORBIDDEN`).
+* Each connection gets a 1 s receive timeout, so an idle browser connection can't freeze the single-threaded server.
+* State files are written to `<name>.tmp` and then swapped in with `MoveFileExA(..., MOVEFILE_REPLACE_EXISTING)`. A crash mid-write leaves the previous file intact instead of an empty one.
+* `/newday` writes the history row first, then the plan. If a crash hits between the two, the retry sees the day already in history and does not record it twice.
+* On startup the server reloads the plan and recalculates every derived number, so files from an older build never show stale values.
+* `history.txt` keeps growing, but only the latest 4,000 days are loaded for streaks, EMA and Monte Carlo.
 * UTF-8 goal names (e.g. Thai) up to 80 characters.
 
 ---
@@ -121,7 +132,7 @@ The JSON keys match the presets in `index.html`: `mode, balance, monthlyIncome, 
 
 Old 21-field `plan.txt` files still load.
 
-Endpoints: `GET / /plan /goals /history /insights`, `POST /setup /import /addgoal /movegoal /buygoal /delgoal /setmode /resplit /spend /newday /reset`.
+Endpoints: `GET / /plan /goals /history /insights`, `POST /setup /import /addgoal /movegoal /buygoal /delgoal /setmode /resplit /spend /newday /reset`. Any other `GET` returns `404`.
 
 **C structs:** `PlanState`, `Goal`, `HistoryRow` (transaction log), `DailyMetrics`, `StreakInfo`, `SpendNoise`.
 
@@ -152,7 +163,7 @@ Endpoints: `GET / /plan /goals /history /insights`, `POST /setup /import /addgoa
 
 ```bash
 # Windows (MinGW / GCC) — the real target
-gcc server.c -o app.exe -lws2_32
+gcc -O2 server.c -o app.exe -lws2_32
 ./app.exe            # then open http://localhost:8080
 ```
 

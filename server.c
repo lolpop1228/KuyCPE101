@@ -8,8 +8,12 @@
 
 #pragma comment(lib, "ws2_32.lib")
 
-#define PORT 8080
+#ifndef PORT
+#define PORT 8080             /* override with -DPORT=xxxx when building */
+#endif
+#define RECV_TIMEOUT_MS 1000    /* an idle connection must not block the single-threaded loop */
 #define BUFFER_SIZE (256 * 1024)
+#define MAX_PLAN_DAYS 1826      /* deadlines at most ~5 years ahead keeps every request fast */
 #define MAX_GOALS 3
 #define MAX_GOAL_NAME_BYTES 512
 #define MIN_SAVE_PCT 60.0
@@ -179,6 +183,13 @@ int is_valid_iso_date(const char *date_str) {
     return 1;
 }
 
+/* NULL if the deadline is acceptable for a plan on current_date, else an error code. */
+const char *deadline_error(const char *deadline, const char *current_date) {
+    if (!is_valid_iso_date(deadline) || strcmp(deadline, current_date) < 0) return "ERR_PAST_DATE";
+    if (date_to_days(deadline) - date_to_days(current_date) > MAX_PLAN_DAYS) return "ERR_DEADLINE_TOO_FAR";
+    return NULL;
+}
+
 int count_days_between_dates(const char *start_date, const char *target_date) {
     long diff = date_to_days(target_date) - date_to_days(start_date);
     return (diff < 0) ? 0 : (int)diff;
@@ -281,32 +292,76 @@ int is_discipline(const PlanState *st) {
     return strcmp(st->mode, "discipline") == 0;
 }
 
-void append_history(const char *date_str, double spent, double limit, double saved, int overspent_flag) {
+/* ===================================================================
+ * Crash-safe file writes: write "<name>.tmp", then swap it over the real
+ * file in one step. A crash mid-write leaves the old file intact instead
+ * of an empty one. (Plain rename() fails on Windows if the target exists.)
+ * =================================================================== */
+
+FILE *begin_atomic_write(const char *filename, char *tmp_name, size_t tmp_size) {
+    snprintf(tmp_name, tmp_size, "%s.tmp", filename);
+    return fopen(tmp_name, "w");
+}
+
+int commit_atomic_write(FILE *f, const char *tmp_name, const char *filename) {
+    int ok = (fflush(f) == 0) && !ferror(f);
+    if (fclose(f) != 0) ok = 0;
+    if (ok && MoveFileExA(tmp_name, filename, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return 1;
+    remove(tmp_name);
+    return 0;
+}
+
+void write_history_row(FILE *f, const HistoryRow *r) {
+    fprintf(f, "%s|%.2f|%.2f|%.2f|%d\n", r->date, r->spent, r->limit, r->saved, r->overspent);
+}
+
+void append_history(const HistoryRow *r) {
     FILE *f = fopen("history.txt", "a");
     if (f) {
-        fprintf(f, "%s|%.2f|%.2f|%.2f|%d\n", date_str, spent, limit, saved, overspent_flag);
+        write_history_row(f, r);
         fclose(f);
     }
 }
 
-void clear_history(void) {
-    FILE *f = fopen("history.txt", "w");
-    if (f) fclose(f);
+/* Replaces the whole history in one step (used by /import and /setup). */
+int replace_history(const HistoryRow *rows, int n) {
+    char tmp[64];
+    FILE *f = begin_atomic_write("history.txt", tmp, sizeof(tmp));
+    if (!f) return 0;
+    for (int i = 0; i < n; i++) write_history_row(f, &rows[i]);
+    return commit_atomic_write(f, tmp, "history.txt");
 }
 
+void reverse_rows(HistoryRow *rows, int lo, int hi) {
+    while (lo < hi) {
+        HistoryRow t = rows[lo];
+        rows[lo++] = rows[hi];
+        rows[hi--] = t;
+    }
+}
+
+/* Loads the most recent `max_rows` days (oldest first). If the file is longer,
+ * the oldest rows are dropped, so streaks and EMA always see the latest days. */
 int load_history(HistoryRow *rows, int max_rows) {
     FILE *f = fopen("history.txt", "r");
     if (!f) return 0;
     char line[256];
-    int n = 0;
-    while (n < max_rows && fgets(line, sizeof(line), f)) {
-        HistoryRow *r = &rows[n];
-        if (sscanf(line, "%31[^|]|%lf|%lf|%lf|%d", r->date, &r->spent, &r->limit, &r->saved, &r->overspent) == 5) {
-            n++;
+    long total = 0;
+    HistoryRow r;
+    while (fgets(line, sizeof(line), f)) {
+        if (sscanf(line, "%31[^|]|%lf|%lf|%lf|%d", r.date, &r.spent, &r.limit, &r.saved, &r.overspent) == 5) {
+            rows[total % max_rows] = r;
+            total++;
         }
     }
     fclose(f);
-    return n;
+    if (total <= max_rows) return (int)total;
+    /* Ring buffer wrapped: rotate so the oldest kept row is first. */
+    int start = (int)(total % max_rows);
+    reverse_rows(rows, 0, start - 1);
+    reverse_rows(rows, start, max_rows - 1);
+    reverse_rows(rows, 0, max_rows - 1);
+    return max_rows;
 }
 
 static HistoryRow g_history[MAX_HISTORY];
@@ -346,6 +401,43 @@ char *read_file(const char *filename) {
     return data;
 }
 
+/* Copies the value of header `name` (case-insensitive) into out.
+ * Returns 1 if found. Only looks inside the header block. */
+int get_header(const char *req, const char *name, char *out, size_t out_size) {
+    const char *end = strstr(req, "\r\n\r\n");
+    size_t name_len = strlen(name);
+    const char *p = strstr(req, "\r\n");
+    while (p && (!end || p < end)) {
+        p += 2;
+        if (_strnicmp(p, name, name_len) == 0 && p[name_len] == ':') {
+            const char *v = p + name_len + 1;
+            while (*v == ' ' || *v == '\t') v++;
+            size_t n = strcspn(v, "\r\n");
+            if (n >= out_size) n = out_size - 1;
+            memcpy(out, v, n);
+            out[n] = '\0';
+            return 1;
+        }
+        p = strstr(p, "\r\n");
+    }
+    return 0;
+}
+
+/* Blocks other websites (CSRF) and DNS-rebinding: the Host must be this server,
+ * and a browser-sent Origin, when present, must be this server too. */
+int is_trusted_request(const char *req) {
+    char host[128], origin[160], expect[160];
+    if (!get_header(req, "Host", host, sizeof(host))) return 0;
+    snprintf(expect, sizeof(expect), "localhost:%d", PORT);
+    int host_ok = (_stricmp(host, expect) == 0);
+    snprintf(expect, sizeof(expect), "127.0.0.1:%d", PORT);
+    host_ok = host_ok || (_stricmp(host, expect) == 0);
+    if (!host_ok) return 0;
+    if (!get_header(req, "Origin", origin, sizeof(origin))) return 1;
+    snprintf(expect, sizeof(expect), "http://%s", host);
+    return _stricmp(origin, expect) == 0;
+}
+
 /* Returns bytes read, or -1 if the body is larger than the buffer. */
 int receive_full_request(SOCKET client_socket, char *buffer, int max_size) {
     int total = 0;
@@ -362,9 +454,9 @@ int receive_full_request(SOCKET client_socket, char *buffer, int max_size) {
     if (!header_end) return total;
 
     int content_length = 0;
-    char *cl = strstr(buffer, "Content-Length:");
-    if (!cl) cl = strstr(buffer, "content-length:");
-    if (cl) sscanf(cl + 15, "%d", &content_length);
+    char cl[32];
+    if (get_header(buffer, "Content-Length", cl, sizeof(cl))) content_length = atoi(cl);
+    if (content_length < 0) content_length = 0;
 
     int header_bytes = (int)((header_end + 4) - buffer);
     if (content_length > max_size - 1 - header_bytes) return -1;
@@ -905,7 +997,8 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
         }
     }
 
-    FILE *f = fopen("insights.txt", "w");
+    char tmp_name[64];
+    FILE *f = begin_atomic_write("insights.txt", tmp_name, sizeof(tmp_name));
     if (!f) return;
     long today = date_to_days(st->current_date);
     fprintf(f, "mc_iterations=%d\n", MC_ITERATIONS);
@@ -933,7 +1026,7 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
     fprintf(f, "amort_debt=%.2f\n", st->amort_debt);
     fprintf(f, "amort_days_left=%d\n", st->amort_days_left);
     fprintf(f, "amort_installment=%.2f\n", m->installment);
-    fclose(f);
+    commit_atomic_write(f, tmp_name, "insights.txt");
 }
 
 void save_state(PlanState *st) {
@@ -957,7 +1050,8 @@ void save_state(PlanState *st) {
     double spend_pct = 100.0 - st->save_pct;
     double left_today = m.eff_cap - st->spent_today;
 
-    FILE *fp = fopen("plan.txt", "w");
+    char tmp_name[64];
+    FILE *fp = begin_atomic_write("plan.txt", tmp_name, sizeof(tmp_name));
     if (fp) {
         fprintf(fp, "%s|%.2f|%.2f|%.1f|%s|%.2f|%d|%.1f|%d|%d|%.2f|%.2f|%.2f|%.2f|%.2f|%d|%d|%d|%.2f|%d|%s"
                     "|%.1f|%.2f|%d|%.3f|%.2f|%.2f|%.2f|%.2f|%d\n",
@@ -969,11 +1063,11 @@ void save_state(PlanState *st) {
                 st->base_save_pct, st->amort_debt, st->amort_days_left,
                 m.weekday_weight, m.plan_cap, m.bonus, m.installment,
                 m.preview_debt, m.preview_amort_days);
-        fclose(fp);
+        commit_atomic_write(fp, tmp_name, "plan.txt");
     }
 
     int active_found = 0;
-    FILE *fg = fopen("goals.txt", "w");
+    FILE *fg = begin_atomic_write("goals.txt", tmp_name, sizeof(tmp_name));
     if (fg) {
         for (int i = 0; i < st->goal_count; i++) {
             Goal *g = &st->goals[i];
@@ -1001,7 +1095,7 @@ void save_state(PlanState *st) {
                     g->name, g->price, g->deadline, g->saved,
                     g->delayed_days, g->pending_delay, g->status);
         }
-        fclose(fg);
+        commit_atomic_write(fg, tmp_name, "goals.txt");
     }
 
     write_insights(st, &m, &streaks, g_history, hn);
@@ -1013,11 +1107,17 @@ void save_state(PlanState *st) {
 
 /* Sends a 400 and moves on to the next request. A plain block, not do/while(0),
  * because `continue` must reach the server loop. Never put `else` after it. */
-#define REJECT(code) { \
-        send_response_status(client_socket, "400 Bad Request", "text/plain", code); \
+#define REPLY_AND_NEXT(status, code) { \
+        send_response_status(client_socket, status, "text/plain", code); \
         closesocket(client_socket); \
         continue; \
     }
+#define REJECT(code) REPLY_AND_NEXT("400 Bad Request", code)
+
+void set_recv_timeout(SOCKET s, int ms) {
+    DWORD timeout = (DWORD)ms;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof(timeout));
+}
 
 static char g_buffer[BUFFER_SIZE];
 
@@ -1031,8 +1131,9 @@ int main(void) {
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return 1;
 
     server_fd = socket(AF_INET, SOCK_STREAM, 0);
+    memset(&address, 0, sizeof(address));
     address.sin_family = AF_INET;
-    address.sin_addr.s_addr = INADDR_ANY;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK); /* 127.0.0.1 only: not reachable from the network */
     address.sin_port = htons(PORT);
 
     if (bind(server_fd, (struct sockaddr *)&address, sizeof(address)) == SOCKET_ERROR) {
@@ -1040,20 +1141,30 @@ int main(void) {
         return 1;
     }
 
-    listen(server_fd, 5);
+    listen(server_fd, 16);
+
+    /* Recompute the derived numbers once at startup, so files written by an
+     * older build (or edited by hand) never show stale values. */
+    {
+        PlanState st;
+        if (load_state(&st)) save_state(&st);
+    }
     printf("PocketGoal running at http://localhost:%d\n", PORT);
 
     while (1) {
         addrlen = sizeof(address);
         client_socket = accept(server_fd, (struct sockaddr *)&address, &addrlen);
         if (client_socket == INVALID_SOCKET) continue;
+        set_recv_timeout(client_socket, RECV_TIMEOUT_MS);
 
         memset(buffer, 0, BUFFER_SIZE);
-        if (receive_full_request(client_socket, buffer, BUFFER_SIZE) < 0) {
-            send_response_status(client_socket, "413 Payload Too Large", "text/plain", "ERR_TOO_LARGE");
+        int got = receive_full_request(client_socket, buffer, BUFFER_SIZE);
+        if (got < 0) REPLY_AND_NEXT("413 Payload Too Large", "ERR_TOO_LARGE");
+        if (got == 0) {                 /* idle or closed connection: drop it quietly */
             closesocket(client_socket);
             continue;
         }
+        if (!is_trusted_request(buffer)) REPLY_AND_NEXT("403 Forbidden", "ERR_FORBIDDEN");
 
         if (strncmp(buffer, "GET / ", 6) == 0) {
             char *html = read_file("index.html");
@@ -1126,7 +1237,7 @@ int main(void) {
 
                 double price_val = atof(gprice);
                 if (!isfinite(price_val) || price_val <= 0.0) { err_code = "ERR_INVALID_PRICE"; break; }
-                if (!is_valid_iso_date(gdl) || strcmp(gdl, st.current_date) < 0) { err_code = "ERR_PAST_DATE"; break; }
+                if ((err_code = deadline_error(gdl, st.current_date)) != NULL) break;
 
                 Goal *g = &st.goals[st.goal_count];
                 sanitize_goal_name(gname, g->name, sizeof(g->name));
@@ -1139,7 +1250,7 @@ int main(void) {
             if (err_code != NULL) REJECT(err_code);
             if (st.goal_count == 0) REJECT("ERR_NO_GOALS");
 
-            clear_history();
+            if (!replace_history(NULL, 0)) REPLY_AND_NEXT("500 Internal Server Error", "ERR_WRITE_FAILED");
             save_state(&st);
             send_response(client_socket, "text/plain", "OK");
         }
@@ -1196,10 +1307,7 @@ int main(void) {
                             err_code = "ERR_INVALID_PRICE";
                             break;
                         }
-                        if (!is_valid_iso_date(t_dl) || strcmp(t_dl, st.current_date) < 0) {
-                            err_code = "ERR_PAST_DATE";
-                            break;
-                        }
+                        if ((err_code = deadline_error(t_dl, st.current_date)) != NULL) break;
                         Goal *g = &st.goals[st.goal_count];
                         sanitize_goal_name(t_name, g->name, sizeof(g->name));
                         g->price = p_val;
@@ -1223,11 +1331,7 @@ int main(void) {
             if (err_code == NULL && st.goal_count == 0) err_code = "ERR_NO_GOALS";
             if (err_code != NULL) REJECT(err_code);
 
-            clear_history();
-            for (int i = 0; i < imported_n; i++) {
-                append_history(imported[i].date, imported[i].spent, imported[i].limit,
-                               imported[i].saved, imported[i].overspent);
-            }
+            if (!replace_history(imported, imported_n)) REPLY_AND_NEXT("500 Internal Server Error", "ERR_WRITE_FAILED");
             save_state(&st);
             send_response(client_socket, "text/plain", "OK");
         }
@@ -1245,7 +1349,8 @@ int main(void) {
             if (!t_name || !t_price || !t_dl) REJECT("ERR_MALFORMED_GOAL");
             double price = atof(t_price);
             if (!isfinite(price) || price <= 0.0) REJECT("ERR_INVALID_PRICE");
-            if (!is_valid_iso_date(t_dl) || strcmp(t_dl, st.current_date) < 0) REJECT("ERR_PAST_DATE");
+            const char *dl_err = deadline_error(t_dl, st.current_date);
+            if (dl_err) REJECT(dl_err);
 
             Goal *g = &st.goals[st.goal_count];
             memset(g, 0, sizeof(*g));
@@ -1260,76 +1365,68 @@ int main(void) {
         else if (strncmp(buffer, "POST /movegoal ", 15) == 0) {
             char *body = strstr(buffer, "\r\n\r\n");
             PlanState st;
-            if (body && load_state(&st)) {
-                body += 4;
-                int idx = 0, dir = 0;
-                if (sscanf(body, "%d|%d", &idx, &dir) == 2) {
-                    int target = idx + dir;
-                    if (idx >= 0 && idx < st.goal_count && target >= 0 && target < st.goal_count) {
-                        Goal tmp = st.goals[idx];
-                        st.goals[idx] = st.goals[target];
-                        st.goals[target] = tmp;
-                        save_state(&st);
-                    }
-                }
-            }
+            if (!body || !load_state(&st)) REJECT("ERR_NO_PLAN");
+            body += 4;
+            int idx = 0, dir = 0;
+            if (sscanf(body, "%d|%d", &idx, &dir) != 2 || (dir != -1 && dir != 1)) REJECT("ERR_BAD_REQUEST");
+            int target = idx + dir;
+            if (idx < 0 || idx >= st.goal_count || target < 0 || target >= st.goal_count) REJECT("ERR_BAD_GOAL_INDEX");
+            Goal tmp = st.goals[idx];
+            st.goals[idx] = st.goals[target];
+            st.goals[target] = tmp;
+            save_state(&st);
             send_response(client_socket, "text/plain", "OK");
         }
         else if (strncmp(buffer, "POST /buygoal ", 14) == 0) {
             char *body = strstr(buffer, "\r\n\r\n");
             PlanState st;
-            if (body && load_state(&st)) {
-                body += 4;
-                int idx = atoi(body);
-                if (idx >= 0 && idx < st.goal_count) {
-                    Goal *g = &st.goals[idx];
-                    int is_funded = (g->saved + 0.005 >= g->price);
-                    int is_deadline_due = (strcmp(st.current_date, g->deadline) >= 0);
-                    int is_safe_early = (idx > 0 && is_secondary_goal_safe_to_buy_now(&st, idx, st.balance - st.spent_today));
+            if (!body || !load_state(&st)) REJECT("ERR_NO_PLAN");
+            body += 4;
+            int idx = atoi(body);
+            if (idx < 0 || idx >= st.goal_count) REJECT("ERR_BAD_GOAL_INDEX");
+            Goal *g = &st.goals[idx];
+            int is_funded = (g->saved + 0.005 >= g->price);
+            int is_deadline_due = (strcmp(st.current_date, g->deadline) >= 0);
+            int is_safe_early = (idx > 0 && is_secondary_goal_safe_to_buy_now(&st, idx, st.balance - st.spent_today));
+            if (!is_funded || (!is_deadline_due && !is_safe_early)) REJECT("ERR_NOT_READY_TO_BUY");
 
-                    if (!is_funded || (!is_deadline_due && !is_safe_early)) REJECT("ERR_NOT_READY_TO_BUY");
-
-                    /* The goal is paid from its own locked fund. That money already left
-                     * `balance` when it was locked, so balance must not be charged again. */
-                    for (int i = idx; i < st.goal_count - 1; i++) st.goals[i] = st.goals[i + 1];
-                    st.goal_count--;
-                    save_state(&st);
-                }
-            }
+            /* The goal is paid from its own locked fund. That money already left
+             * `balance` when it was locked, so balance must not be charged again. */
+            for (int i = idx; i < st.goal_count - 1; i++) st.goals[i] = st.goals[i + 1];
+            st.goal_count--;
+            save_state(&st);
             send_response(client_socket, "text/plain", "OK");
         }
         else if (strncmp(buffer, "POST /delgoal ", 14) == 0) {
             char *body = strstr(buffer, "\r\n\r\n");
             PlanState st;
-            if (body && load_state(&st)) {
-                body += 4;
-                int idx = atoi(body);
-                if (idx >= 0 && idx < st.goal_count) {
-                    /* Removing (not buying) a goal unlocks its saved money back into cash. */
-                    st.balance += st.goals[idx].saved;
-                    for (int i = idx; i < st.goal_count - 1; i++) st.goals[i] = st.goals[i + 1];
-                    st.goal_count--;
-                    save_state(&st);
-                }
-            }
+            if (!body || !load_state(&st)) REJECT("ERR_NO_PLAN");
+            body += 4;
+            int idx = atoi(body);
+            if (idx < 0 || idx >= st.goal_count) REJECT("ERR_BAD_GOAL_INDEX");
+            /* Removing (not buying) a goal unlocks its saved money back into cash. */
+            st.balance += st.goals[idx].saved;
+            for (int i = idx; i < st.goal_count - 1; i++) st.goals[i] = st.goals[i + 1];
+            st.goal_count--;
+            save_state(&st);
             send_response(client_socket, "text/plain", "OK");
         }
         else if (strncmp(buffer, "POST /setmode ", 14) == 0) {
             char *body = strstr(buffer, "\r\n\r\n");
             PlanState st;
-            if (body && load_state(&st)) {
-                body += 4;
-                char new_mode[16];
-                snprintf(new_mode, sizeof(new_mode), "%s", body);
-                normalize_mode(new_mode, sizeof(new_mode));
-                if (strcmp(new_mode, st.mode) != 0) {
-                    strcpy(st.mode, new_mode);
-                    st.amort_debt = 0.0;
-                    st.amort_days_left = 0;
-                    st.save_pct = st.base_save_pct;
-                }
-                save_state(&st);
+            if (!body || !load_state(&st)) REJECT("ERR_NO_PLAN");
+            body += 4;
+            if (strncmp(body, "chill", 5) != 0 && strncmp(body, "discipline", 10) != 0) REJECT("ERR_BAD_REQUEST");
+            char new_mode[16];
+            snprintf(new_mode, sizeof(new_mode), "%s", body);
+            normalize_mode(new_mode, sizeof(new_mode));
+            if (strcmp(new_mode, st.mode) != 0) {
+                strcpy(st.mode, new_mode);
+                st.amort_debt = 0.0;
+                st.amort_days_left = 0;
+                st.save_pct = st.base_save_pct;
             }
+            save_state(&st);
             send_response(client_socket, "text/plain", "OK");
         }
         else if (strncmp(buffer, "POST /resplit ", 14) == 0) {
@@ -1358,22 +1455,33 @@ int main(void) {
         }
         else if (strncmp(buffer, "POST /newday ", 13) == 0) {
             PlanState st;
-            if (load_state(&st) && st.goal_count > 0) {
-                int hn = load_history(g_history, MAX_HISTORY);
-                StreakInfo streaks = compute_streaks(g_history, hn, st.current_date);
-                DailyMetrics m;
-                compute_daily_metrics(&st, &streaks, &m, 0);
+            if (!load_state(&st)) REJECT("ERR_NO_PLAN");
+            if (st.goal_count == 0) REJECT("ERR_NO_GOALS");
+            int hn = load_history(g_history, MAX_HISTORY);
+            StreakInfo streaks = compute_streaks(g_history, hn, st.current_date);
+            DailyMetrics m;
+            compute_daily_metrics(&st, &streaks, &m, 0);
+            if (m.days_left <= 0) REJECT("ERR_DEADLINE_REACHED");
 
-                if (m.days_left > 0) {
-                    char closed_date[32];
-                    double spent = st.spent_today;
-                    snprintf(closed_date, sizeof(closed_date), "%s", st.current_date);
-                    DayOutcome o = close_day(&st, &m);
-                    append_history(closed_date, spent, m.eff_cap, o.saved_today, o.overspent);
-                    save_state(&st);
-                }
-            }
+            HistoryRow row;
+            snprintf(row.date, sizeof(row.date), "%s", st.current_date);
+            row.spent = st.spent_today;
+            DayOutcome o = close_day(&st, &m);
+            row.limit = m.eff_cap;
+            row.saved = o.saved_today;
+            row.overspent = o.overspent;
+            /* History is written first so save_state's streaks see the closed day.
+             * If a crash hit after that but before the plan was saved, the plan is
+             * still on this date: the retry must not record the same day twice. */
+            if (hn == 0 || strcmp(g_history[hn - 1].date, row.date) != 0) append_history(&row);
+            save_state(&st);
             send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "GET ", 4) == 0) {
+            send_response_status(client_socket, "404 Not Found", "text/plain", "ERR_NOT_FOUND");
+        }
+        else {
+            send_response_status(client_socket, "400 Bad Request", "text/plain", "ERR_BAD_REQUEST");
         }
 
         closesocket(client_socket);
