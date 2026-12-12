@@ -377,7 +377,10 @@
       cursor: pointer;
     }
     .mini-btn:hover { background: #f1f5f9; }
+    .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .mini-btn.del:hover { background: #fee2e2; color: #dc2626; border-color: #fecaca; }
+    .mini-btn.edit { color: #2563eb; border-color: #bfdbfe; background: #eff6ff; }
+    .mini-btn.edit:hover { background: #dbeafe; }
     .mini-btn.buy {
       background: #059669;
       border-color: #059669;
@@ -385,6 +388,19 @@
       padding: 4px 11px;
     }
     .mini-btn.buy:hover { background: #047857; }
+
+    .goal-edit-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #cbd5e1;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    @media (max-width: 640px) {
+      .goal-edit-box { grid-template-columns: 1fr; }
+    }
 
     .goal-progress-track {
       height: 10px;
@@ -410,24 +426,6 @@
       color: var(--muted);
       flex-wrap: wrap;
       gap: 6px;
-    }
-
-    .quick-add-goal-box {
-      background: #f8fafc;
-      border: 1px dashed #cbd5e1;
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 18px;
-      display: none;
-    }
-    .quick-add-row {
-      display: grid;
-      grid-template-columns: 1.5fr 1fr 1fr auto;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    @media (max-width: 640px) {
-      .quick-add-row { grid-template-columns: 1fr; }
     }
 
     .metrics-grid {
@@ -480,6 +478,16 @@
       border-radius: 14px;
       padding: 16px;
     }
+    .action-block {
+      margin-bottom: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .action-block:last-of-type {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
     .action-title {
       font-size: 13px;
       font-weight: 700;
@@ -490,7 +498,7 @@
       flex-wrap: wrap;
       gap: 8px;
     }
-    .quick-chips { display: flex; gap: 6px; }
+    .quick-chips { display: flex; gap: 6px; flex-wrap: wrap; }
     .chip {
       background: white;
       border: 1px solid var(--border);
@@ -502,6 +510,25 @@
       cursor: pointer;
     }
     .chip:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .chip.income-chip {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+    .chip.income-chip:hover { background: #d1fae5; }
+
+    .undo-redo-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 9px;
+      flex-wrap: wrap;
+    }
+    .undo-redo-btns {
+      display: flex;
+      gap: 6px;
+    }
 
     .input-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
     input {
@@ -532,10 +559,12 @@
       background: var(--primary);
     }
     .btn:hover { background: var(--primary-hover); }
+    .btn-income { background: #059669; }
+    .btn-income:hover { background: #047857; }
 
     .btn-nextday {
       width: 100%;
-      margin-top: 12px;
+      margin-top: 14px;
       padding: 12px 18px;
       font-size: 14px;
       background: #1e293b;
@@ -592,21 +621,6 @@
       color: var(--muted);
       line-height: 1.35;
       display: block;
-    }
-    .mock-preset-btn .mock-tests {
-      margin-top: 5px;
-      color: #0f766e;
-      font-weight: 600;
-    }
-    .mock-preset-btn .mock-try {
-      margin-top: 3px;
-      color: #475569;
-      font-style: italic;
-    }
-    .insights-note {
-      font-size: 11.5px;
-      color: var(--muted);
-      margin: -10px 0 18px;
     }
     textarea.mock-textarea {
       width: 100%;
@@ -986,17 +1000,6 @@
       </div>
       <div class="goal-queue-list" id="goalQueueList"></div>
 
-      <!-- Quick Add Goal when < 3 goals -->
-      <div class="quick-add-goal-box" id="quickAddGoalBox">
-        <div style="font-size:12.5px; font-weight:700; color:#334155;">+ Add Another Goal to Queue (Max 80 chars • Today or Future Date Only)</div>
-        <div class="quick-add-row">
-          <input type="text" id="addGoalName" maxlength="80" placeholder="Goal item name..." />
-          <input type="number" id="addGoalPrice" min="0.01" placeholder="Price (฿)" step="0.01" />
-          <input type="date" id="addGoalDeadline" />
-          <button type="button" class="btn" onclick="addNewGoalToQueue()">Add</button>
-        </div>
-      </div>
-
       <!-- 4 METRIC CARDS -->
       <div class="metrics-grid">
         <div class="metric blue">
@@ -1024,47 +1027,43 @@
         </div>
       </div>
 
-      <!-- ENGINE INSIGHTS: Monte Carlo, EMA/z-score, weekday & streaks, amortization (all computed in server.c) -->
-      <div class="goals-section-header">
-        <span class="goals-section-title">Engine Insights (computed in C)</span>
-      </div>
-      <div class="metrics-grid">
-        <div class="metric blue" id="mcCard">
-          <div class="metric-label">Monte Carlo Forecast</div>
-          <div class="metric-val" id="mcVal">—</div>
-          <div class="metric-sub" id="mcSub"></div>
-        </div>
-        <div class="metric green" id="anomalyCard">
-          <div class="metric-label">Spending Speed (EMA + z-score)</div>
-          <div class="metric-val" id="anomalyVal">—</div>
-          <div class="metric-sub" id="anomalySub"></div>
-        </div>
-        <div class="metric amber">
-          <div class="metric-label">Weekday Limit & Streak</div>
-          <div class="metric-val" id="streakVal">—</div>
-          <div class="metric-sub" id="streakSub"></div>
-        </div>
-        <div class="metric purple" id="amortCard">
-          <div class="metric-label">Overspend Payback (Amortized)</div>
-          <div class="metric-val" id="amortVal">—</div>
-          <div class="metric-sub" id="amortSub"></div>
-        </div>
-      </div>
-      <p class="insights-note" id="insightsNote"></p>
-
-      <!-- EXPENSE & NEXT DAY ACTION PANEL -->
+      <!-- EXPENSE, CASH-IN & NEXT DAY ACTION PANEL -->
       <div class="action-panel">
-        <div class="action-title">
-          <span>Log Today's Expense (฿ • Must be > 0)</span>
-          <div class="quick-chips">
-            <button type="button" class="chip" onclick="quickSpend(50)">+฿50</button>
-            <button type="button" class="chip" onclick="quickSpend(100)">+฿100</button>
-            <button type="button" class="chip" onclick="quickSpend(250)">+฿250</button>
+        <div class="action-block">
+          <div class="action-title">
+            <span>Log Today's Expense (Money Out • ฿0.01 – ฿1B)</span>
+            <div class="quick-chips">
+              <button type="button" class="chip" onclick="quickSpend(50)">+฿50</button>
+              <button type="button" class="chip" onclick="quickSpend(100)">+฿100</button>
+              <button type="button" class="chip" onclick="quickSpend(250)">+฿250</button>
+            </div>
+          </div>
+          <div class="input-row">
+            <input type="number" id="spendInput" min="0.01" max="1000000000" placeholder="Enter amount spent today..." step="0.01" />
+            <button type="button" class="btn" onclick="logSpend()">Add Expense</button>
+          </div>
+          <div class="undo-redo-bar">
+            <span style="font-size:11.5px; color:var(--muted);" id="undoInfoText">Made a typo? Undo or redo today's expense entries.</span>
+            <div class="undo-redo-btns">
+              <button type="button" class="mini-btn" id="undoSpendBtn" onclick="undoSpend()" disabled>↶ Undo Expense</button>
+              <button type="button" class="mini-btn" id="redoSpendBtn" onclick="redoSpend()" disabled>↷ Redo Expense</button>
+            </div>
           </div>
         </div>
-        <div class="input-row">
-          <input type="number" id="spendInput" min="0.01" placeholder="Enter amount spent today (positive number)..." step="0.01" />
-          <button type="button" class="btn" onclick="logSpend()">Add Expense</button>
+
+        <div class="action-block">
+          <div class="action-title">
+            <span>Log Money Received Today (Extra Cash In • ฿0.01 – ฿1B)</span>
+            <div class="quick-chips">
+              <button type="button" class="chip income-chip" onclick="quickIncome(100)">+฿100</button>
+              <button type="button" class="chip income-chip" onclick="quickIncome(500)">+฿500</button>
+              <button type="button" class="chip income-chip" onclick="quickIncome(1000)">+฿1,000</button>
+            </div>
+          </div>
+          <div class="input-row">
+            <input type="number" id="incomeInput" min="0.01" max="1000000000" placeholder="Enter extra cash received today (refund, gift, side gig)..." step="0.01" />
+            <button type="button" class="btn btn-income" onclick="logIncome()">Add Cash In</button>
+          </div>
         </div>
 
         <button type="button" class="btn btn-nextday" id="nextDayBtn" onclick="openNextDayConfirm()">
@@ -1113,64 +1112,23 @@
       <div class="mock-preset-grid">
         <button type="button" class="mock-preset-btn" onclick="loadMockPreset('chill_3goals')">
           <strong>1. Chill 3-Goal Queue</strong>
-          <span>฿8,500 cash + ฿25k/mo salary, 60% save, 3 goals, 4 days of history.</span>
-          <span class="mock-tests">Tests: priority queue #1→#2→#3, Chill deadline delay, calendar.</span>
-          <span class="mock-try">Try: log ฿300, then Next Day and watch every unfunded deadline move back.</span>
+          <span>฿8,500 cash + ฿25k/mo salary, 60% Save, 3 goals & 4 days history</span>
         </button>
 
         <button type="button" class="mock-preset-btn" onclick="loadMockPreset('discipline_over')">
           <strong>2. Discipline Overspend</strong>
-          <span>65% save, already ฿380 spent today (well over the cap). The deadline really needs ~88% save, so the forecast starts near 0%.</span>
-          <span class="mock-tests">Tests: Discipline mode + amortized payback (7 days, allowance never below 50%).</span>
-          <span class="mock-try">Try: Next Day. Discipline spreads the overspend over 7 days AND raises the split to keep the deadline; the forecast jumps up.</span>
+          <span>Strict deadlines (65% Save), overspent today to test % tightening</span>
         </button>
 
         <button type="button" class="mock-preset-btn" onclick="loadMockPreset('pre_payday')">
           <strong>3. Pre-Payday Survival</strong>
-          <span>Only ฿1,000 cash until the month-end ฿25k salary.</span>
-          <span class="mock-tests">Tests: two-phase pool (cash ÷ days to payday), payday deposit, ฿0-spend recovery.</span>
-          <span class="mock-try">Try: overspend once to see the pre-payday deficit state.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('spike_anomaly')">
-          <strong>4. Spending Spike</strong>
-          <span>14 calm days around ฿150, then ฿600 spent today.</span>
-          <span class="mock-tests">Tests: EMA baseline + z-score anomaly → "Spike today".</span>
-          <span class="mock-try">Try: compare with preset 5, which is a slow ramp-up instead of one spike.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('speeding_up')">
-          <strong>5. Speeding Up</strong>
-          <span>11 days at ฿150, then 3 days at ฿400. Nothing spent yet today.</span>
-          <span class="mock-tests">Tests: EMA velocity (fast 3-day EMA ÷ slow 14-day EMA ≥ 1.5×).</span>
-          <span class="mock-try">Try: Next Day with no spending and watch the speed fall back.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('monte_carlo_risky')">
-          <strong>6. Monte Carlo: Risky Plan</strong>
-          <span>The plan says "On Track", but history shows spending is uneven (often 50% over).</span>
-          <span class="mock-tests">Tests: Monte Carlo (1,000 timelines) gives about a 56% chance, not 100%.</span>
-          <span class="mock-try">Try: Next Day a few times with no spending and watch the chance climb.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('streak_bonus')">
-          <strong>7. No-Spend Streak + Weekdays</strong>
-          <span>7 days within budget; yesterday was a no-spend day.</span>
-          <span class="mock-tests">Tests: streak counter, +10% no-spend bonus, Mon–Thu vs Fri–Sun allowance.</span>
-          <span class="mock-try">Try: Next Day a few times; Fri–Sun allowance is ~1.5× Mon–Thu.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('mid_payback')">
-          <strong>8. Mid-Payback (Discipline)</strong>
-          <span>Imported with ฿600 overspend debt and 4 payback days left.</span>
-          <span class="mock-tests">Tests: amortization floor (allowance capped at 50% cut) and debt carry-over.</span>
-          <span class="mock-try">Try: spend under the cap; underspending repays the debt faster.</span>
+          <span>฿1,000 cash left before month-end ฿25k salary arrives</span>
         </button>
       </div>
 
       <div class="mock-box" id="customMockBox" style="display:none; margin-bottom:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-          <strong style="font-size:12.5px;">Custom Mock Data (JSON or Pipe Format • Future/Today Dates Only)</strong>
+          <strong style="font-size:12.5px;">Custom Mock Data (JSON or Pipe Format • Max ฿1B • Future/Today Dates)</strong>
           <label class="mini-btn" style="cursor:pointer;">
             Upload .json / .txt
             <input type="file" accept=".json,.txt" style="display:none;" onchange="handleMockFileUpload(event)" />
@@ -1194,17 +1152,17 @@
         <div class="mode-option selected-chill" id="optChill" onclick="selectSetupMode('chill')">
           <div class="mode-option-title">
             <span>Chill Mode</span>
-            <span style="font-size:11px; color:#0284c7;">Flexible Deadline</span>
+            <span style="font-size:11px; color:#0284c7;">Requires Monthly Salary > 0</span>
           </div>
           <div class="mode-option-desc">
-            Keep your Save % / Spend % split steady. If you overspend, your target date pushes back automatically until you catch up.
+            Keep your Save % / Spend % split steady. If you overspend, your target date pushes back automatically until upcoming paydays let you catch up.
           </div>
         </div>
 
         <div class="mode-option" id="optDiscipline" onclick="selectSetupMode('discipline')">
           <div class="mode-option-title">
             <span>Discipline Mode</span>
-            <span style="font-size:11px; color:#7c3aed;">Strict Deadline</span>
+            <span style="font-size:11px; color:#7c3aed;">Strict Deadline (Works With or Without Salary)</span>
           </div>
           <div class="mode-option-desc">
             Keep your target date locked. If you overspend, your Spend % automatically shrinks (all the way to 0% if needed) to hit the deadline—only delaying if even 100% Save is impossible.
@@ -1212,16 +1170,16 @@
         </div>
       </div>
 
-      <h3 style="margin:0 0 10px; font-size:16px;">2. Wallet & Daily Split</h3>
+      <h3 style="margin:0 0 10px; font-size:16px;">2. Wallet & Daily Split (Max ฿1,000,000,000)</h3>
       <div class="form-grid">
         <div class="field">
-          <label>Current Cash On Hand (฿ ≥ 0)</label>
-          <input type="number" id="balance" min="0" placeholder="e.g. 8000" step="0.01" />
+          <label>Current Cash On Hand (฿0 – ฿1B)</label>
+          <input type="number" id="balance" min="0" max="1000000000" placeholder="e.g. 8000" step="0.01" />
         </div>
 
         <div class="field">
-          <label>Monthly Salary (End of Month) (฿ ≥ 0)</label>
-          <input type="number" id="monthlyIncome" min="0" placeholder="e.g. 25000 (0 if none)" value="0" step="0.01" />
+          <label id="salaryFieldLabel">Monthly Salary (Required > 0 for Chill Mode)</label>
+          <input type="number" id="monthlyIncome" min="0" max="1000000000" placeholder="e.g. 25000" value="0" step="0.01" />
         </div>
 
         <div class="field">
@@ -1233,7 +1191,7 @@
 
       <div class="setup-goals-wrapper">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <strong style="font-size:14px;">3. Priority Goal Queue (Up to 3 Items • Max 80 Chars • Today or Future Dates)</strong>
+          <strong style="font-size:14px;">3. Priority Goal Queue (Up to 3 Items • Max 80 Chars • Max ฿1B)</strong>
           <button type="button" class="mini-btn" id="setupAddRowBtn" onclick="addSetupGoalRow()">+ Add Goal Slot</button>
         </div>
         <div style="font-size:12px; color:var(--muted); margin-top:3px;">
@@ -1270,11 +1228,12 @@
   <script>
     const MIN_SAVE_PCT = 60;
     const MAX_GOAL_NAME_CHARS = 80;
+    const MAX_AMOUNT_THB = 1000000000;
     let selectedSetupMode = 'chill';
     let currentPlan = null;
     let currentGoals = [];
+    let editingGoalIdx = -1;
     let historyMap = {};
-    let currentInsights = {};
     let calYear = null;
     let calMonth = null;
 
@@ -1306,51 +1265,18 @@
       ERR_PAST_DATE: "Target date has already passed. Please choose today or a future date.",
       ERR_NEGATIVE_BALANCE: "Cash on hand and monthly salary cannot be negative.",
       ERR_NEGATIVE_VALUE: "Mock data cannot contain negative balance, salary, price, or expense values.",
-      ERR_INVALID_PRICE: "Goal price must be a valid finite number greater than 0.",
-      ERR_INVALID_SPEND: "Expense amount must be a valid finite number greater than 0.",
+      ERR_AMOUNT_TOO_LARGE: "Amounts above ฿1,000,000,000 (1 Billion THB) are not allowed.",
+      ERR_CHILL_REQUIRES_SALARY: "Chill Mode requires a Monthly Salary greater than ฿0 so future paydays can cover delayed deadlines. Enter a monthly salary or switch to Discipline Mode.",
+      ERR_INVALID_PRICE: "Goal price must be a valid number between ฿0.01 and ฿1,000,000,000.",
+      ERR_INVALID_SPEND: "Expense amount must be a valid number between ฿0.01 and ฿1,000,000,000.",
+      ERR_INVALID_INCOME: "Cash received must be a valid number between ฿0.01 and ฿1,000,000,000.",
+      ERR_NOTHING_TO_UNDO: "There are no expense entries left to undo for today.",
+      ERR_NOTHING_TO_REDO: "There are no undone expense entries to redo.",
       ERR_INVALID_SAVE_PCT: "Daily Save % must be between 60% and 100%.",
       ERR_EMPTY_GOAL_NAME: "Goal name cannot be empty.",
       ERR_MALFORMED_GOAL: "Goal data could not be parsed. Please keep goal names under 80 characters.",
       ERR_NO_GOALS: "Please add at least one goal.",
-      ERR_NOT_READY_TO_BUY: "This goal is not ready to be marked as bought yet.",
-      ERR_QUEUE_FULL: "The goal queue is full (max 3 goals).",
-      ERR_MALFORMED_PLAN: "Mock data first line must be: mode|balance|income|save%|YYYY-MM-DD|spentToday|daysPassed",
-      ERR_NO_PLAN: "No active plan yet. Start a plan or import mock data first.",
-      ERR_TOO_LARGE: "Request is too large (import fewer history rows).",
-      ERR_EMPTY_BODY: "Request body was empty.",
-      ERR_DEADLINE_TOO_FAR: "Target date is too far away. Please choose a date within 5 years.",
-      ERR_DEADLINE_REACHED: "The last deadline has been reached, so there is no next day to plan.",
-      ERR_BAD_GOAL_INDEX: "That goal no longer exists. The page has been refreshed.",
-      ERR_BAD_REQUEST: "The server could not understand that request.",
-      ERR_FORBIDDEN: "The server refused the request. Open the app at http://localhost:8080.",
-      ERR_WRITE_FAILED: "The server could not save your data. Check that the app folder is writable.",
-      ERR_NETWORK: "Cannot reach the PocketGoal server. Is app.exe still running?"
-    };
-
-    /* POSTs to the server and reports any failure. Returns true on success. */
-    async function postAction(path, body, failPrefix) {
-      let res;
-      try {
-        res = await fetch(path, { method: 'POST', body });
-      } catch (err) {
-        alert(backendErrorMessages.ERR_NETWORK);
-        return false;
-      }
-      if (!res.ok) {
-        const code = (await res.text()).trim();
-        alert(backendErrorMessages[code] || `${failPrefix} (${code || res.status}).`);
-        if (code === 'ERR_BAD_GOAL_INDEX') loadAll();
-        return false;
-      }
-      return true;
-    }
-
-    const anomalyLabels = {
-      LEARNING: "Learning",
-      NORMAL: "Normal",
-      SPIKE_TODAY: "Spike today",
-      SPIKE_YESTERDAY: "Spike yesterday",
-      SPEEDING_UP: "Speeding up"
+      ERR_NOT_READY_TO_BUY: "This goal is not ready to be marked as bought yet."
     };
 
     const monthNames = [
@@ -1401,6 +1327,9 @@
       selectedSetupMode = mode;
       document.getElementById('optChill').className = 'mode-option' + (mode === 'chill' ? ' selected-chill' : '');
       document.getElementById('optDiscipline').className = 'mode-option' + (mode === 'discipline' ? ' selected-discipline' : '');
+      document.getElementById('salaryFieldLabel').textContent = (mode === 'chill')
+        ? 'Monthly Salary (Required > 0 for Chill Mode)'
+        : 'Monthly Salary (End of Month) (\u0E3F0 \u2013 \u0E3F1B)';
     }
 
     function previewSplit() {
@@ -1421,7 +1350,7 @@
       row.innerHTML = `
         <span class="priority-badge">#${idx}</span>
         <input type="text" class="sg-name" maxlength="${MAX_GOAL_NAME_CHARS}" placeholder="Goal #${idx} item name (max 80 chars)..." value="${escapeHtml(name)}" />
-        <input type="number" class="sg-price" min="0.01" placeholder="Price (\u0E3F > 0)" step="0.01" value="${price}" />
+        <input type="number" class="sg-price" min="0.01" max="${MAX_AMOUNT_THB}" placeholder="Price (\u0E3F1 \u2013 \u0E3F1B)" step="0.01" value="${price}" />
         <input type="date" class="sg-deadline" min="${today}" value="${deadline}" />
         <button type="button" class="mini-btn del" onclick="removeSetupGoalRow(this)">×</button>
       `;
@@ -1454,10 +1383,11 @@
       const ok = confirm("Cancel your current tracking plan and reset everything?\n\nThis will clear your active goals, locked savings progress, and calendar history so you can start over.");
       if (!ok) return;
 
-      if (!await postAction('/reset', 'reset', 'Could not reset the plan')) return;
+      await fetch('/reset', { method: 'POST', body: 'reset' });
 
       currentPlan = null;
       currentGoals = [];
+      editingGoalIdx = -1;
       historyMap = {};
       calYear = null;
       calMonth = null;
@@ -1487,9 +1417,18 @@
       const bal = parseFloat(data.balance ?? 5000);
       const inc = parseFloat(data.monthlyIncome ?? 0);
       const spent = parseFloat(data.spentToday ?? 0);
+      const modeVal = data.mode || 'discipline';
 
       if (!Number.isFinite(bal) || bal < 0 || !Number.isFinite(inc) || inc < 0 || !Number.isFinite(spent) || spent < 0) {
         alert("Import rejected: balance, monthlyIncome, and spentToday must be finite non-negative numbers.");
+        return;
+      }
+      if (bal > MAX_AMOUNT_THB || inc > MAX_AMOUNT_THB || spent > MAX_AMOUNT_THB) {
+        alert("Import rejected: values above ฿1,000,000,000 (1 Billion THB) are not allowed.");
+        return;
+      }
+      if (modeVal === 'chill' && inc <= 0) {
+        alert("Import rejected: Chill Mode requires monthlyIncome > 0.");
         return;
       }
 
@@ -1497,8 +1436,8 @@
       for (const g of goalsList) {
         const dl = g.deadline || addDaysISO(curDate, 30);
         const priceVal = parseFloat(g.price || 0);
-        if (!Number.isFinite(priceVal) || priceVal <= 0) {
-          alert(`Cannot import goal "${g.name}": price must be a finite number greater than 0.`);
+        if (!Number.isFinite(priceVal) || priceVal <= 0 || priceVal > MAX_AMOUNT_THB) {
+          alert(`Cannot import goal "${g.name}": price must be between ฿0.01 and ฿1,000,000,000.`);
           return;
         }
         if (dl < curDate) {
@@ -1508,8 +1447,7 @@
       }
 
       lines.push(
-        `${data.mode || 'chill'}|${bal}|${inc}|${clampedSave}|${curDate}|${spent}|${data.daysPassed ?? 0}` +
-        `|${data.baseSavePct ?? clampedSave}|${Math.max(0, data.amortDebt || 0)}|${Math.max(0, data.amortDaysLeft || 0)}`
+        `${modeVal}|${bal}|${inc}|${clampedSave}|${curDate}|${spent}|${data.daysPassed ?? 0}`
       );
 
       goalsList.forEach(g => {
@@ -1521,7 +1459,13 @@
         lines.push(`HIST|${h.date}|${h.spent}|${h.limit}|${h.saved}|${h.overspent ? 1 : 0}`);
       });
 
-      if (!await postAction('/import', lines.join('\n'), 'Import rejected')) return;
+      const res = await fetch('/import', { method: 'POST', body: lines.join('\n') });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Import rejected (${code}).`);
+        return;
+      }
+      editingGoalIdx = -1;
       calYear = null;
       calMonth = null;
       loadAll();
@@ -1588,64 +1532,6 @@
             { date: addDaysISO(today, -1), spent: 35, limit: 45, saved: 68, overspent: false }
           ]
         });
-      } else {
-        await loadMoreMockPresets(presetName, today);
-      }
-    }
-
-    // Builds `days` history rows ending yesterday. spentFn(i) gets 0 for the oldest day.
-    function buildHistory(today, days, limit, spentFn) {
-      const rows = [];
-      for (let i = 0; i < days; i++) {
-        const spent = spentFn(i);
-        rows.push({
-          date: addDaysISO(today, i - days),
-          spent,
-          limit,
-          saved: Math.max(0, limit * 1.5 - spent),
-          overspent: spent > limit
-        });
-      }
-      return rows;
-    }
-
-    async function loadMoreMockPresets(presetName, today) {
-      if (presetName === 'spike_anomaly') {
-        await sendImportObject({
-          mode: 'chill', balance: 9000, monthlyIncome: 0, savePct: 60,
-          currentDate: today, spentToday: 600, daysPassed: 14,
-          goals: [{ name: 'Mirrorless Camera', price: 4000, deadline: addDaysISO(today, 40), saved: 1500 }],
-          history: buildHistory(today, 14, 160, i => 140 + ((14 - i) * 37) % 40)
-        });
-      } else if (presetName === 'speeding_up') {
-        await sendImportObject({
-          mode: 'chill', balance: 9000, monthlyIncome: 0, savePct: 60,
-          currentDate: today, spentToday: 0, daysPassed: 14,
-          goals: [{ name: 'Mirrorless Camera', price: 4000, deadline: addDaysISO(today, 40), saved: 1500 }],
-          history: buildHistory(today, 14, 160, i => (i >= 11 ? 400 : 150))
-        });
-      } else if (presetName === 'monte_carlo_risky') {
-        await sendImportObject({
-          mode: 'chill', balance: 6000, monthlyIncome: 0, savePct: 60,
-          currentDate: today, spentToday: 0, daysPassed: 10,
-          goals: [{ name: 'Concert Ticket', price: 3750, deadline: addDaysISO(today, 21), saved: 300 }],
-          history: buildHistory(today, 10, 150, i => { const k = 10 - i; return k % 3 === 0 ? 230 : (k % 2 ? 150 : 110); })
-        });
-      } else if (presetName === 'streak_bonus') {
-        await sendImportObject({
-          mode: 'chill', balance: 7000, monthlyIncome: 0, savePct: 60,
-          currentDate: today, spentToday: 0, daysPassed: 7,
-          goals: [{ name: 'Nintendo Switch', price: 3000, deadline: addDaysISO(today, 30), saved: 400 }],
-          history: buildHistory(today, 7, 100, i => (i === 6 ? 0 : 60 + i * 5))
-        });
-      } else if (presetName === 'mid_payback') {
-        await sendImportObject({
-          mode: 'discipline', balance: 8000, monthlyIncome: 0, savePct: 60,
-          currentDate: today, spentToday: 0, daysPassed: 5,
-          amortDebt: 600, amortDaysLeft: 4,
-          goals: [{ name: 'Gaming Mouse', price: 2500, deadline: addDaysISO(today, 30), saved: 600 }],
-          history: buildHistory(today, 5, 110, i => (i === 2 ? 300 : 80))
-        });
       }
     }
 
@@ -1663,7 +1549,13 @@
           alert("Invalid JSON format: " + err.message);
         }
       } else {
-        if (!await postAction('/import', raw, 'Import rejected')) return;
+        const res = await fetch('/import', { method: 'POST', body: raw });
+        if (!res.ok) {
+          const code = (await res.text()).trim();
+          alert(backendErrorMessages[code] || `Import rejected (${code}).`);
+          return;
+        }
+        editingGoalIdx = -1;
         calYear = null;
         calMonth = null;
         loadAll();
@@ -1682,67 +1574,93 @@
     }
 
     async function switchActiveMode(mode) {
-      if (await postAction('/setmode', mode, 'Could not switch mode')) loadAll();
+      if (mode === 'chill' && currentPlan && currentPlan.monthlyIncome <= 0) {
+        alert(backendErrorMessages.ERR_CHILL_REQUIRES_SALARY);
+        return;
+      }
+      const res = await fetch('/setmode', { method: 'POST', body: mode });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Could not switch mode (${code}).`);
+        return;
+      }
+      loadAll();
     }
 
     async function applyKeepFundResplit(newSavePct) {
-      const body = String(Math.max(MIN_SAVE_PCT, newSavePct));
-      if (await postAction('/resplit', body, 'Could not change the split')) loadAll();
+      await fetch('/resplit', { method: 'POST', body: String(Math.max(MIN_SAVE_PCT, newSavePct)) });
+      loadAll();
     }
 
     async function moveGoal(idx, dir) {
-      if (await postAction('/movegoal', `${idx}|${dir}`, 'Could not move goal')) loadAll();
+      editingGoalIdx = -1;
+      await fetch('/movegoal', { method: 'POST', body: `${idx}|${dir}` });
+      loadAll();
+    }
+
+    function startEditGoal(idx) {
+      editingGoalIdx = (editingGoalIdx === idx) ? -1 : idx;
+      loadAll();
+    }
+
+    function cancelEditGoal() {
+      editingGoalIdx = -1;
+      loadAll();
+    }
+
+    async function saveEditGoal(idx) {
+      const name = document.getElementById(`editName_${idx}`).value.trim().replace(/\|/g, ' ');
+      const priceStr = document.getElementById(`editPrice_${idx}`).value;
+      const priceVal = parseFloat(priceStr);
+      const dl = document.getElementById(`editDl_${idx}`).value;
+      const minDate = currentPlan ? currentPlan.currentDate : getTodayISO();
+
+      if (!name) {
+        alert("Goal name cannot be empty.");
+        return;
+      }
+      if (name.length > MAX_GOAL_NAME_CHARS) {
+        alert(`Goal name is too long (${name.length} chars). Maximum is ${MAX_GOAL_NAME_CHARS} characters.`);
+        return;
+      }
+      if (!priceStr || !Number.isFinite(priceVal) || priceVal <= 0 || priceVal > MAX_AMOUNT_THB) {
+        alert("Goal price must be between ฿0.01 and ฿1,000,000,000.");
+        return;
+      }
+      if (!dl || dl < minDate) {
+        alert(`Target date must be ${minDate} or a future date.`);
+        return;
+      }
+
+      const res = await fetch('/editgoal', { method: 'POST', body: `${idx}|${name}|${priceVal}|${dl}` });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Could not edit goal (${code}).`);
+        return;
+      }
+      editingGoalIdx = -1;
+      loadAll();
     }
 
     async function markGoalAsBought(idx) {
       const g = currentGoals[idx];
       if (!g) return;
-      const ok = confirm(`Mark "${g.name}" (${formatBaht(g.price)}) as bought?\n\nIt is paid from the goal's own locked fund (your cash on hand does not change), and the goal leaves the queue.`);
+      const ok = confirm(`Mark "${g.name}" (${formatBaht(g.price)}) as bought?\n\nThis will complete the goal, deduct ${formatBaht(g.price)} from your tracked cash balance, and remove it from the active queue.`);
       if (!ok) return;
 
-      if (await postAction('/buygoal', String(idx), 'Could not mark goal as bought')) loadAll();
+      const res = await fetch('/buygoal', { method: 'POST', body: String(idx) });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Could not mark goal as bought (${code}).`);
+        return;
+      }
+      editingGoalIdx = -1;
+      loadAll();
     }
 
     async function deleteGoal(idx) {
-      const g = currentGoals[idx];
-      if (!g) return;
-      const ok = confirm(`Remove "${g.name}" from the queue?\n\nIts locked ${formatBaht(g.saved)} goes back into your cash on hand.`);
-      if (!ok) return;
-      if (await postAction('/delgoal', String(idx), 'Could not remove goal')) loadAll();
-    }
-
-    async function addNewGoalToQueue() {
-      const name = document.getElementById('addGoalName').value.trim().replace(/\|/g, ' ');
-      const priceStr = document.getElementById('addGoalPrice').value;
-      const priceVal = parseFloat(priceStr);
-      const dl = document.getElementById('addGoalDeadline').value;
-      const minDate = currentPlan ? currentPlan.currentDate : getTodayISO();
-
-      if (!name) {
-        alert("Please enter a goal item name.");
-        return;
-      }
-      if (name.length > MAX_GOAL_NAME_CHARS) {
-        alert(`Goal name is too long (${name.length} chars). Please keep it within ${MAX_GOAL_NAME_CHARS} characters.`);
-        return;
-      }
-      if (!priceStr || !Number.isFinite(priceVal) || priceVal <= 0) {
-        alert("Goal price must be a finite number greater than 0.");
-        return;
-      }
-      if (!dl) {
-        alert("Please select a target buy date.");
-        return;
-      }
-      if (dl < minDate) {
-        alert(`Target date (${dl}) has already passed! Please choose ${minDate} or a future date.`);
-        return;
-      }
-
-      if (!await postAction('/addgoal', `${name}|${priceVal}|${dl}`, 'Could not add goal')) return;
-      document.getElementById('addGoalName').value = '';
-      document.getElementById('addGoalPrice').value = '';
-      document.getElementById('addGoalDeadline').value = '';
+      editingGoalIdx = -1;
+      await fetch('/delgoal', { method: 'POST', body: String(idx) });
       loadAll();
     }
 
@@ -1827,30 +1745,18 @@
       }
     }
 
-    function showNoPlan() {
-      currentPlan = null;
-      document.getElementById('dashboard').style.display = 'none';
-      document.getElementById('calendarCard').style.display = 'none';
-      document.getElementById('topModeBar').style.display = 'none';
-    }
-
     async function loadAll() {
-      let texts;
-      try {
-        const responses = await Promise.all(['/plan', '/goals', '/history', '/insights'].map(u => fetch(u)));
-        texts = await Promise.all(responses.map(r => (r.ok ? r.text() : '')));
-      } catch (err) {
-        alert(backendErrorMessages.ERR_NETWORK);
-        return;
-      }
-      const [planRaw, goalsRaw, histRaw, insRaw] = texts;
+      const [planRes, goalsRes, histRes] = await Promise.all([
+        fetch('/plan'),
+        fetch('/goals'),
+        fetch('/history')
+      ]);
 
-      const planText = planRaw.trim();
+      const planText = (await planRes.text()).trim();
+      if (!planText) return;
+
       const parts = planText.split('|');
-      if (!planText || parts.length < 21) {
-        showNoPlan();
-        return;
-      }
+      if (parts.length < 21) return;
 
       currentPlan = {
         mode: parts[0],
@@ -1874,24 +1780,11 @@
         spendCushion: parseFloat(parts[18]),
         daysToPayday: parseInt(parts[19]),
         status: parts[20],
-        baseSavePct: parseFloat(parts[21] ?? parts[3]),
-        amortDebt: parseFloat(parts[22] ?? 0),
-        amortDaysLeft: parseInt(parts[23] ?? 0),
-        weekdayWeight: parseFloat(parts[24] ?? 1),
-        planCap: parseFloat(parts[25] ?? parts[13]),
-        bonus: parseFloat(parts[26] ?? 0),
-        installment: parseFloat(parts[27] ?? 0),
-        previewDebt: parseFloat(parts[28] ?? 0),
-        previewAmortDays: parseInt(parts[29] ?? 0)
+        undoCount: parts.length >= 25 ? parseInt(parts[23]) : 0,
+        redoCount: parts.length >= 25 ? parseInt(parts[24]) : 0
       };
 
-      currentInsights = {};
-      insRaw.trim().split('\n').forEach(line => {
-        const eq = line.indexOf('=');
-        if (eq > 0) currentInsights[line.slice(0, eq)] = line.slice(eq + 1);
-      });
-
-      const goalsText = goalsRaw.trim();
+      const goalsText = (await goalsRes.text()).trim();
       currentGoals = [];
       if (goalsText) {
         goalsText.split('\n').forEach(line => {
@@ -1910,7 +1803,7 @@
         });
       }
 
-      const histText = histRaw.trim();
+      const histText = (await histRes.text()).trim();
       historyMap = {};
       if (histText) {
         histText.split('\n').forEach(line => {
@@ -1933,11 +1826,17 @@
         calMonth = cm - 1;
       }
 
-      document.getElementById('addGoalDeadline').min = p.currentDate;
-
       document.getElementById('topModeBar').style.display = 'flex';
       document.getElementById('pillChill').className = 'mode-pill-btn' + (p.mode === 'chill' ? ' active-chill' : '');
       document.getElementById('pillDiscipline').className = 'mode-pill-btn' + (p.mode === 'discipline' ? ' active-discipline' : '');
+
+      const undoBtn = document.getElementById('undoSpendBtn');
+      const redoBtn = document.getElementById('redoSpendBtn');
+      undoBtn.disabled = p.undoCount <= 0;
+      redoBtn.disabled = p.redoCount <= 0;
+      document.getElementById('undoInfoText').textContent = (p.undoCount > 0 || p.redoCount > 0)
+        ? `Today's expense history: ${p.undoCount} logged, ${p.redoCount} undone.`
+        : `Made a typo? Undo or redo today's expense entries.`;
 
       const dashCard = document.getElementById('dashboard');
       dashCard.style.display = 'block';
@@ -1978,12 +1877,11 @@
         `<span>Total Goals: <strong>${formatBaht(totalGoalsSaved)} / ${formatBaht(totalGoalsPrice)}</strong></span>`;
 
       document.getElementById('goalCountBadge').textContent = `${currentGoals.length} / 3 Goals`;
-      document.getElementById('quickAddGoalBox').style.display = (currentGoals.length < 3) ? 'block' : 'none';
 
       const queueEl = document.getElementById('goalQueueList');
       queueEl.innerHTML = '';
       if (currentGoals.length === 0) {
-        queueEl.innerHTML = `<div style="padding:14px; border:1px dashed #cbd5e1; border-radius:12px; font-size:13px; color:#64748b; text-align:center;">All goals in your queue have been completed! Add another goal below or click <strong>Reset Plan</strong> at the top to start fresh.</div>`;
+        queueEl.innerHTML = `<div style="padding:14px; border:1px dashed #cbd5e1; border-radius:12px; font-size:13px; color:#64748b; text-align:center;">All goals in your queue have been completed! Click <strong>Reset Plan</strong> at the top to start a new plan.</div>`;
       }
 
       currentGoals.forEach((g, idx) => {
@@ -1992,6 +1890,7 @@
         const isBuyableSafe = g.status === 'BUYABLE_SAFE';
         const isWaitDeadline = g.status === 'WAIT_DEADLINE';
         const isActive = g.status === 'ACTIVE' || g.status === 'OVERSPENT' || g.status === 'OVERDUE';
+        const isEditing = (editingGoalIdx === idx);
 
         const itemDiv = document.createElement('div');
         itemDiv.className = 'goal-item-card'
@@ -2012,6 +1911,16 @@
           ? `<button type="button" class="mini-btn buy" onclick="markGoalAsBought(${idx})" title="Complete & Purchase Goal">✓ Mark as Bought</button>`
           : '';
 
+        const editFormHtml = isEditing ? `
+          <div class="goal-edit-box">
+            <input type="text" id="editName_${idx}" maxlength="${MAX_GOAL_NAME_CHARS}" value="${escapeHtml(g.name)}" placeholder="Goal name..." />
+            <input type="number" id="editPrice_${idx}" min="0.01" max="${MAX_AMOUNT_THB}" step="0.01" value="${g.price}" placeholder="Price..." />
+            <input type="date" id="editDl_${idx}" min="${p.currentDate}" value="${g.deadline}" />
+            <button type="button" class="btn" style="padding:7px 12px; font-size:12px;" onclick="saveEditGoal(${idx})">Save</button>
+            <button type="button" class="mini-btn" style="padding:7px 10px;" onclick="cancelEditGoal()">Cancel</button>
+          </div>
+        ` : '';
+
         itemDiv.innerHTML = `
           <div class="goal-item-top">
             <div class="goal-item-left">
@@ -2022,6 +1931,7 @@
             </div>
             <div class="goal-controls">
               ${buyButtonHtml}
+              <button type="button" class="mini-btn edit" onclick="startEditGoal(${idx})" title="Edit Goal">Edit</button>
               ${idx > 0 ? `<button type="button" class="mini-btn" onclick="moveGoal(${idx}, -1)" title="Move Up">↑</button>` : ''}
               ${idx < currentGoals.length - 1 ? `<button type="button" class="mini-btn" onclick="moveGoal(${idx}, 1)" title="Move Down">↓</button>` : ''}
               <button type="button" class="mini-btn del" onclick="deleteGoal(${idx})" title="Remove Goal">×</button>
@@ -2034,6 +1944,7 @@
             <span>Locked: <strong>${formatBaht(g.saved)}</strong> / ${formatBaht(g.price)} (${pct.toFixed(0)}%)</span>
             ${bottomRightText}
           </div>
+          ${editFormHtml}
         `;
         queueEl.appendChild(itemDiv);
       });
@@ -2047,13 +1958,9 @@
       spendMetricCard.className = p.effCap <= 0.005 ? 'metric amber' : 'metric green';
       document.getElementById('spendLabel').textContent = `Spend / Day (${p.spendPct}%)`;
       document.getElementById('dailySpendDisplay').textContent = formatBaht(p.effCap);
-      const capParts = [(p.daysToPayday > 0)
+      document.getElementById('spendSub').textContent = (p.daysToPayday > 0)
         ? `Phase 1: ${p.spendPct}% of cash until payday`
-        : `${p.spendPct}% of ${formatBaht(p.daily100)}`];
-      capParts.push(`${currentInsights.weekday || ''} ×${p.weekdayWeight.toFixed(2)}`);
-      if (p.bonus > 0.005) capParts.push(`+${formatBaht(p.bonus)} no-spend bonus`);
-      if (p.installment > 0.005) capParts.push(`−${formatBaht(p.installment)} payback`);
-      document.getElementById('spendSub').textContent = capParts.join(' • ');
+        : `${p.spendPct}% of ${formatBaht(p.daily100)}`;
 
       const isOverToday = p.spentToday > p.effCap + 0.005;
       const spentCard = document.getElementById('spentTodayCard');
@@ -2086,20 +1993,16 @@
 
       nextDayBtn.disabled = (p.daysLeft === 0 || currentGoals.length === 0);
       if (currentGoals.length === 0) {
-        nextDayBtn.innerHTML = '<span>Add a Goal or Click Reset Plan Above</span>';
+        nextDayBtn.innerHTML = '<span>All Goals Completed — Click Reset Plan Above</span>';
       } else if (p.daysLeft === 0) {
         nextDayBtn.innerHTML = '<span>Deadline Day Reached — Click "Mark as Bought" Above!</span>';
       } else if (isOverToday) {
         if (p.mode === 'discipline') {
           nextDayBtn.className = 'btn btn-nextday discipline-warn';
-          nextDayBtn.innerHTML = p.pendingDelay > 0
-            ? `<span>Next Day (Discipline) → 100% Save + ${p.pendingDelay}d Delay</span>`
-            : `<span>Next Day (Discipline) → Pay Back ${formatBaht(p.previewDebt)} Over ${p.previewAmortDays} Days</span>`;
+          nextDayBtn.innerHTML = `<span>Next Day (Discipline) → Shift to ${p.previewDiscPct}% Save / ${100 - p.previewDiscPct}% Spend${p.pendingDelay > 0 ? ` (+${p.pendingDelay}d)` : ''}</span>`;
         } else {
           nextDayBtn.className = 'btn btn-nextday delay-warn';
-          nextDayBtn.innerHTML = p.pendingDelay > 0
-            ? `<span>Next Day (Chill) → Review Delay (+${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'})</span>`
-            : `<span>Next Day (Chill) → Review (No Delay Needed)</span>`;
+          nextDayBtn.innerHTML = `<span>Next Day (Chill) → Review Delay (+${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'})</span>`;
         }
       } else {
         nextDayBtn.innerHTML = '<span>Next Day → Review & Lock Today\'s Progress</span>';
@@ -2118,21 +2021,12 @@
             alertTitle.textContent = `Discipline Mode: Tightened to 100% Save / 0% Spend (฿0/day) + ${p.pendingDelay}d Delay`;
             alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Because even <strong>100% Save / 0% Spend (฿0.00/day)</strong> cannot hit the original date, tomorrow sets <strong>฿0.00/day</strong> spend and delays by <strong>+${p.pendingDelay}d</strong>. Your Spendable Cushion is still <strong>${formatBaht(p.spendCushion)}</strong> (not failed).`;
           } else {
-            const perDay = p.previewAmortDays > 0 ? p.previewDebt / p.previewAmortDays : 0;
-            const splitNote = (p.previewDiscPct !== Math.ceil(p.savePct))
-              ? ` Your split also moves to <strong>${p.previewDiscPct}% Save / ${newSpendPct}% Spend</strong> until the payback is done.`
-              : ` Your split stays at <strong>${p.savePct}% / ${p.spendPct}%</strong>.`;
-            alertTitle.textContent = `Discipline Mode: ${formatBaht(p.previewDebt)} Will Be Paid Back Over ${p.previewAmortDays} Days`;
-            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Instead of cutting tomorrow to ฿0, the overspend is spread over the next <strong>${p.previewAmortDays} days</strong> (about <strong>${formatBaht(perDay)}/day</strong> less, never below half of a normal day). Deadlines stay locked.${splitNote}`;
+            alertTitle.textContent = `Discipline Mode: Split Will Tighten to ${p.previewDiscPct}% Save / ${newSpendPct}% Spend`;
+            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Rolling to tomorrow keeps all deadlines locked and changes your split from <strong>${p.savePct}%/${p.spendPct}%</strong> to <strong>${p.previewDiscPct}% Save / ${newSpendPct}% Spend</strong>.`;
           }
         } else {
-          if (p.pendingDelay > 0) {
-            alertTitle.textContent = `Chill Mode: Overspent Today — Deadlines Will Delay by +${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'}`;
-            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Rolling to tomorrow keeps your <strong>${formatBaht(totalGoalsSaved)}</strong> locked fund safe and pushes uncompleted goal deadlines back by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`;
-          } else {
-            alertTitle.textContent = 'Chill Mode: Overspent Today — Plan Still Hits Every Deadline';
-            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, but your plan has enough slack, so no deadline needs to move.`;
-          }
+          alertTitle.textContent = `Chill Mode: Overspent Today — Deadlines Will Delay by +${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'}`;
+          alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Rolling to tomorrow keeps your <strong>${formatBaht(totalGoalsSaved)}</strong> locked fund safe and pushes uncompleted goal deadlines back by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`;
         }
       } else if (p.status === 'PRE_PAYDAY_DEFICIT') {
         alertHero.style.display = 'block';
@@ -2173,48 +2067,7 @@
         readyReason.innerHTML = `Every goal in your priority queue is 100% funded (<strong>${formatBaht(totalGoalsSaved)}</strong> locked) and has reached its buy date! Click <strong>Mark as Bought</strong> on each item to complete it.`;
       }
 
-      renderInsights(p);
       renderCalendar();
-    }
-
-    function renderInsights(p) {
-      const ins = currentInsights;
-      const num = k => parseFloat(ins[k] ?? '0');
-
-      // Monte Carlo
-      const mc = num('mc_success_pct');
-      document.getElementById('mcCard').className = 'metric ' + (mc >= 80 ? 'blue' : mc >= 50 ? 'amber' : 'red');
-      document.getElementById('mcVal').textContent = `${Math.round(mc * 10)} in 1,000`;
-      const perGoal = currentGoals.map((g, i) => `#${i + 1} ${Math.round(num(`mc_goal${i + 1}_pct`))}%`).join(' • ');
-      document.getElementById('mcSub').textContent = (ins.mc_assumed === '1')
-        ? `Timelines hitting every deadline (${perGoal}). Under 3 days of history: assumed spend = 100% ± 30% of cap.`
-        : `Timelines hitting every deadline (${perGoal}). Your spend ≈ ${Math.round(num('mc_ratio_mean') * 100)}% ± ${Math.round(num('mc_ratio_sd') * 100)}% of cap.`;
-
-      // EMA + z-score
-      const an = ins.anomaly || 'LEARNING';
-      document.getElementById('anomalyCard').className = 'metric ' + (an === 'NORMAL' || an === 'LEARNING' ? 'green' : 'red');
-      document.getElementById('anomalyVal').textContent = anomalyLabels[an] || an;
-      document.getElementById('anomalySub').textContent = (an === 'LEARNING')
-        ? `Needs 5 days of history (have ${ins.history_days || 0}).`
-        : `Speed ×${num('velocity').toFixed(2)} (3-day ${formatBaht(num('ema_fast'))} vs normal ${formatBaht(num('ema_slow'))}) • z today ${num('z_today').toFixed(1)}`;
-
-      // Weekday + streak
-      document.getElementById('streakVal').textContent = `${ins.streak || 0}-day streak`;
-      document.getElementById('streakSub').textContent =
-        `${ins.weekday || ''} allowance ×${num('weekday_weight').toFixed(2)} (Mon–Thu tighter, Fri–Sun looser) • best ${ins.best_streak || 0} • ${ins.no_spend_days || 0} no-spend day(s)` +
-        (num('bonus_today') > 0.005 ? ` • +${formatBaht(num('bonus_today'))} bonus today` : '');
-
-      // Amortization
-      const debt = num('amort_debt');
-      document.getElementById('amortVal').textContent = debt > 0.005 ? formatBaht(debt) : 'None';
-      document.getElementById('amortSub').textContent = (p.mode !== 'discipline')
-        ? 'Discipline mode only. Chill mode moves deadlines instead.'
-        : (debt > 0.005
-          ? `−${formatBaht(num('amort_installment'))} today • ${ins.amort_days_left} day(s) left • never below 50% of a normal day`
-          : 'No overspend to pay back.');
-
-      document.getElementById('insightsNote').textContent =
-        'Forecast: 1,000 random futures where each day\'s spending varies like your history. Deadlines are checked as they are now (Chill delays are not applied; Discipline payback is). A fixed random seed keeps the number steady between refreshes.';
     }
 
     function openNextDayConfirm() {
@@ -2249,8 +2102,8 @@
         </div>
         ${(isOverspent && p.mode === 'discipline') ? `
         <div class="summary-row highlight-purple">
-          <span>Payback Plan (Amortized)</span>
-          <strong>${formatBaht(p.previewDebt)} over ${p.previewAmortDays} days • ${p.previewDiscPct}% / ${newDiscSpend}%</strong>
+          <span>Tomorrow's Updated Split</span>
+          <strong>${p.previewDiscPct}% Save / ${newDiscSpend}% Spend</strong>
         </div>` : ''}
         ${tomorrowIsPayday ? `
         <div class="summary-row highlight-green">
@@ -2280,16 +2133,14 @@
           noticeEl.className = 'modal-notice discipline';
           noticeEl.innerHTML = p.pendingDelay > 0
             ? `<strong>Discipline Mode (100% Save / 0% Spend + Delay):</strong> Overspending by <strong>${formatBaht(Math.abs(p.leftToday))}</strong> made the original deadline impossible even at ฿0.00/day spend. Tomorrow sets <strong>100% Save / 0% Spend</strong> and delays by <strong>+${p.pendingDelay}d</strong>.`
-            : `<strong>Discipline Mode Active:</strong> You overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. The <strong>${formatBaht(p.previewDebt)}</strong> payback is spread over the next <strong>${p.previewAmortDays} days</strong>, so no single day drops to ฿0 and your deadlines stay locked.`;
+            : `<strong>Discipline Mode Active:</strong> Because you overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, tomorrow's split tightens from <strong>${p.savePct}%/${p.spendPct}%</strong> to <strong>${p.previewDiscPct}% Save / ${newDiscSpend}% Spend</strong> so your deadlines stay locked.`;
           confirmBtn.className = 'btn btn-confirm-discipline';
-          confirmBtn.innerHTML = `Confirm Payback Plan & Next Day →`;
+          confirmBtn.innerHTML = `Confirm (${p.previewDiscPct}%/${newDiscSpend}%) & Next Day →`;
         } else {
           noticeEl.className = 'modal-notice warn';
-          noticeEl.innerHTML = p.pendingDelay > 0
-            ? `<strong>Chill Mode Active:</strong> Because you overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, your Save % stays at <strong>${p.savePct}%</strong> and uncompleted goal deadlines push forward by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`
-            : `<strong>Chill Mode Active:</strong> You overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, but no deadline needs to move.`;
+          noticeEl.innerHTML = `<strong>Chill Mode Active:</strong> Because you overspent by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, your Save % stays at <strong>${p.savePct}%</strong> and uncompleted goal deadlines push forward by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`;
           confirmBtn.className = 'btn btn-confirm-danger';
-          confirmBtn.innerHTML = p.pendingDelay > 0 ? `Confirm Delay (+${p.pendingDelay}d) & Next Day →` : `Confirm & Next Day →`;
+          confirmBtn.innerHTML = `Confirm Delay (+${p.pendingDelay}d) & Next Day →`;
         }
       } else {
         noticeEl.className = 'modal-notice';
@@ -2309,7 +2160,8 @@
 
     async function confirmAndAdvance() {
       closeConfirmModal();
-      if (!await postAction('/newday', 'next', 'Could not close the day')) return;
+      await fetch('/newday', { method: 'POST', body: 'next' });
+      editingGoalIdx = -1;
       calYear = null;
       calMonth = null;
       loadAll();
@@ -2327,8 +2179,16 @@
         alert("Current Cash On Hand must be 0 or a finite positive number (negative values are not allowed).");
         return;
       }
+      if (balanceVal > MAX_AMOUNT_THB || monthlyIncomeVal > MAX_AMOUNT_THB) {
+        alert("Amounts above ฿1,000,000,000 (1 Billion THB) are not allowed.");
+        return;
+      }
       if (!Number.isFinite(monthlyIncomeVal) || monthlyIncomeVal < 0) {
         alert("Monthly Salary must be a finite non-negative number.");
+        return;
+      }
+      if (selectedSetupMode === 'chill' && monthlyIncomeVal <= 0) {
+        alert(backendErrorMessages.ERR_CHILL_REQUIRES_SALARY);
         return;
       }
       if (!Number.isFinite(savePct) || savePct < MIN_SAVE_PCT || savePct > 100) {
@@ -2354,8 +2214,8 @@
           alert(`Goal name "${name.slice(0, 25)}..." is too long (${name.length} chars). Maximum is ${MAX_GOAL_NAME_CHARS} characters.`);
           return;
         }
-        if (!priceStr || !Number.isFinite(priceVal) || priceVal <= 0) {
-          alert(`Goal "${name}" must have a finite price greater than 0.`);
+        if (!priceStr || !Number.isFinite(priceVal) || priceVal <= 0 || priceVal > MAX_AMOUNT_THB) {
+          alert(`Goal "${name}" must have a price between ฿0.01 and ฿1,000,000,000.`);
           return;
         }
         if (!dl) {
@@ -2370,7 +2230,13 @@
       }
 
       const payload = `${selectedSetupMode}|${balanceVal}|${monthlyIncomeVal}|${savePct}|${goalTokens.join('|')}`;
-      if (!await postAction('/setup', payload, 'Could not start plan')) return;
+      const res = await fetch('/setup', { method: 'POST', body: payload });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Could not start plan (${code}).`);
+        return;
+      }
+      editingGoalIdx = -1;
       calYear = null;
       calMonth = null;
       loadAll();
@@ -2380,18 +2246,77 @@
     async function logSpend() {
       const valStr = document.getElementById('spendInput').value;
       const valNum = parseFloat(valStr);
-      if (!valStr || !Number.isFinite(valNum) || valNum <= 0) {
-        alert("Expense amount must be a finite number greater than 0 (negative or zero expenses are not allowed).");
+      if (!valStr || !Number.isFinite(valNum) || valNum <= 0 || valNum > MAX_AMOUNT_THB) {
+        alert("Expense amount must be between ฿0.01 and ฿1,000,000,000.");
         return;
       }
-      if (!await postAction('/spend', String(valNum), 'Could not log expense')) return;
+      const res = await fetch('/spend', { method: 'POST', body: String(valNum) });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Could not log expense (${code}).`);
+        return;
+      }
       document.getElementById('spendInput').value = '';
       loadAll();
     }
 
     async function quickSpend(amount) {
-      if (!Number.isFinite(amount) || amount <= 0) return;
-      if (await postAction('/spend', String(amount), 'Could not log expense')) loadAll();
+      if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT_THB) return;
+      const res = await fetch('/spend', { method: 'POST', body: String(amount) });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Could not log expense (${code}).`);
+        return;
+      }
+      loadAll();
+    }
+
+    async function undoSpend() {
+      const res = await fetch('/undospend', { method: 'POST', body: 'undo' });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Cannot undo (${code}).`);
+        return;
+      }
+      loadAll();
+    }
+
+    async function redoSpend() {
+      const res = await fetch('/redospend', { method: 'POST', body: 'redo' });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Cannot redo (${code}).`);
+        return;
+      }
+      loadAll();
+    }
+
+    async function logIncome() {
+      const valStr = document.getElementById('incomeInput').value;
+      const valNum = parseFloat(valStr);
+      if (!valStr || !Number.isFinite(valNum) || valNum <= 0 || valNum > MAX_AMOUNT_THB) {
+        alert("Cash received must be between ฿0.01 and ฿1,000,000,000.");
+        return;
+      }
+      const res = await fetch('/income', { method: 'POST', body: String(valNum) });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Could not add cash in (${code}).`);
+        return;
+      }
+      document.getElementById('incomeInput').value = '';
+      loadAll();
+    }
+
+    async function quickIncome(amount) {
+      if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT_THB) return;
+      const res = await fetch('/income', { method: 'POST', body: String(amount) });
+      if (!res.ok) {
+        const code = (await res.text()).trim();
+        alert(backendErrorMessages[code] || `Could not add cash in (${code}).`);
+        return;
+      }
+      loadAll();
     }
 
     addSetupGoalRow();
