@@ -929,3 +929,26 @@ textarea.mock-textarea {
 .btn-confirm-danger:hover { background: #b91c1c; }
 .btn-confirm-discipline { background: #7c3aed; }
 .btn-confirm-discipline:hover { background: #6d28d9; }
+
+/* Ask Before You Buy */
+.whatif-panel { margin-bottom: 12px; }
+.btn-whatif { background: var(--blue); }
+.btn-whatif:hover { background: #1d4ed8; }
+.whatif-result { margin-top: 12px; font-size: 13px; line-height: 1.5; }
+.whatif-headline { padding: 10px 12px; border-radius: 10px; font-weight: 700; margin-bottom: 10px; }
+.whatif-headline.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.whatif-headline.warn { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
+.whatif-headline.bad { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.whatif-headline span { display: block; font-weight: 500; font-size: 12.5px; }
+.whatif-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.whatif-option { background: white; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.whatif-option.current { border: 2px solid var(--blue); }
+.whatif-option h4 { margin: 0 0 6px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.whatif-option h4 small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.whatif-option p { margin: 0 0 6px; color: #334155; }
+.whatif-goals { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; }
+.whatif-goals li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.whatif-goals .on-time { color: var(--green); font-weight: 600; }
+.whatif-goals .late { color: var(--red); font-weight: 700; }
+.whatif-actions { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+@media (max-width: 640px) { .whatif-options { grid-template-columns: 1fr; } }

@@ -1043,6 +1043,134 @@ void compute_daily_metrics(const PlanState *st, const StreakInfo *streaks, Daily
 }
 
 /* ===================================================================
+ * Ask Before You Buy (proposal features B + D)
+ * "What happens if I buy this today?" Both ways the day could close (bought
+ * vs not bought) run through the real close_day() on COPIES of the plan, so
+ * the answer matches what Next Day would actually do and nothing is saved.
+ * =================================================================== */
+
+typedef struct {
+    int overspent;              // the purchase takes today over its allowance
+    int delay;                  // deadline delay Chill/Discipline would apply
+    int still_ok;               // every deadline still reachable after buying
+    double save_pct;            // tomorrow's split after buying
+    double debt;                // payback debt after buying (Discipline)
+    int debt_days;
+    double tomorrow_cap;        // tomorrow's allowance if bought
+    double base_tomorrow_cap;   // tomorrow's allowance if not bought
+    double base_debt;           // payback debt if not bought
+    int debt_clear_days;        // days until the payback is done if bought (-1: longer than the search)
+    int base_debt_clear_days;   // ... if not bought
+    int goal_shift[MAX_GOALS];  // days each goal's deadline moves because of the buy
+    int goal_ok[MAX_GOALS];     // goal still fully saved for by its (new) date
+    char goal_deadline[MAX_GOALS][32];
+} WhatIfPath;
+
+/* Closes a copy of the day and returns tomorrow's allowance. */
+static double close_copy_and_get_tomorrow_cap(PlanState *st, const StreakInfo *today_streaks, DayOutcome *out) {
+    DailyMetrics m;
+    compute_daily_metrics(st, today_streaks, &m, 0);
+    int no_spend_today = (st->spent_today < 0.005);
+    *out = close_day(st, &m);
+    StreakInfo tomorrow_streaks;
+    memset(&tomorrow_streaks, 0, sizeof(tomorrow_streaks));
+    tomorrow_streaks.yesterday_no_spend = no_spend_today;  /* the only field the metrics read */
+    DailyMetrics next;
+    compute_daily_metrics(st, &tomorrow_streaks, &next, 0);
+    return next.eff_cap;
+}
+
+/* Days until the Discipline payback is gone if the user spends exactly each
+ * day's allowance from now on. Runs on its own copy. -1 if longer than max_days. */
+static int days_to_clear_debt(PlanState st, int max_days) {
+    for (int d = 0; d <= max_days; d++) {
+        if (st.amort_debt <= 0.005) return d;
+        DailyMetrics m;
+        compute_daily_metrics(&st, NULL, &m, 0);
+        if (m.days_left <= 0) break;
+        st.spent_today = m.eff_cap;
+        close_day(&st, &m);
+    }
+    return -1;
+}
+
+void whatif_path(const PlanState *cur, const StreakInfo *streaks, const char *mode,
+                 double price, WhatIfPath *w) {
+    memset(w, 0, sizeof(*w));
+    PlanState base = *cur;
+    if (strcmp(base.mode, mode) != 0) {          /* same reset as POST /setmode */
+        snprintf(base.mode, sizeof(base.mode), "%s", mode);
+        base.amort_debt = 0.0;
+        base.amort_days_left = 0;
+        base.save_pct = base.base_save_pct;
+    }
+    PlanState buy = base;
+    buy.spent_today += price;
+
+    DayOutcome ob, o;
+    w->base_tomorrow_cap = close_copy_and_get_tomorrow_cap(&base, streaks, &ob);
+    w->tomorrow_cap = close_copy_and_get_tomorrow_cap(&buy, streaks, &o);
+
+    w->overspent = o.overspent;
+    w->delay = o.delay_applied;
+    w->save_pct = buy.save_pct;
+    w->debt = buy.amort_debt;
+    w->debt_days = buy.amort_days_left;
+    w->base_debt = base.amort_debt;
+    w->debt_clear_days = days_to_clear_debt(buy, 90);
+    w->base_debt_clear_days = days_to_clear_debt(base, 90);
+    for (int i = 0; i < buy.goal_count; i++) {
+        snprintf(w->goal_deadline[i], sizeof(w->goal_deadline[i]), "%s", buy.goals[i].deadline);
+        w->goal_shift[i] = (int)(date_to_days(buy.goals[i].deadline) - date_to_days(base.goals[i].deadline));
+    }
+    double saved[MAX_GOALS];
+    long dls[MAX_GOALS];
+    collect_goal_arrays(&buy, saved, dls);
+    w->still_ok = simulate_plan(&buy, date_to_days(buy.current_date), buy.balance, saved, dls,
+                                buy.save_pct, buy.amort_debt, buy.amort_days_left, 0, 0.0,
+                                NULL, w->goal_ok);
+}
+
+/* Writes the answer as key=value lines (same style as insights.txt). */
+void format_whatif(const PlanState *st, const StreakInfo *streaks, double price, char *out, size_t size) {
+    DailyMetrics m;
+    compute_daily_metrics(st, streaks, &m, 0);
+    double left_today = m.eff_cap - st->spent_today;
+    double cash_left = st->balance - st->spent_today;
+    size_t off = 0;
+#define WF(...) do { if (off < size) off += (size_t)snprintf(out + off, size - off, __VA_ARGS__); } while (0)
+    WF("price=%.2f\n", price);
+    WF("mode=%s\n", st->mode);
+    WF("left_today=%.2f\n", left_today);
+    WF("fits_today=%d\n", price <= left_today + 0.005);
+    WF("cash_left=%.2f\n", cash_left);
+    WF("over_cash=%d\n", price > cash_left + 0.005);
+    WF("goal_count=%d\n", st->goal_count);
+    const char *modes[2] = { "chill", "discipline" };
+    for (int k = 0; k < 2; k++) {
+        WhatIfPath w;
+        whatif_path(st, streaks, modes[k], price, &w);
+        WF("%s_overspent=%d\n", modes[k], w.overspent);
+        WF("%s_delay=%d\n", modes[k], w.delay);
+        WF("%s_still_ok=%d\n", modes[k], w.still_ok);
+        WF("%s_save_pct=%.1f\n", modes[k], w.save_pct);
+        WF("%s_debt=%.2f\n", modes[k], w.debt);
+        WF("%s_debt_days=%d\n", modes[k], w.debt_days);
+        WF("%s_base_debt=%.2f\n", modes[k], w.base_debt);
+        WF("%s_debt_clear_days=%d\n", modes[k], w.debt_clear_days);
+        WF("%s_base_debt_clear_days=%d\n", modes[k], w.base_debt_clear_days);
+        WF("%s_tomorrow_cap=%.2f\n", modes[k], w.tomorrow_cap);
+        WF("%s_base_tomorrow_cap=%.2f\n", modes[k], w.base_tomorrow_cap);
+        for (int i = 0; i < st->goal_count; i++) {
+            WF("%s_goal%d_shift=%d\n", modes[k], i + 1, w.goal_shift[i]);
+            WF("%s_goal%d_deadline=%s\n", modes[k], i + 1, w.goal_deadline[i]);
+            WF("%s_goal%d_ok=%d\n", modes[k], i + 1, w.goal_ok[i]);
+        }
+    }
+#undef WF
+}
+
+/* ===================================================================
  * Insights: Monte Carlo forecast + EMA / z-score anomaly + streaks
  * =================================================================== */
 
@@ -1613,6 +1741,26 @@ int main(void) {
             st.today_spends[st.today_spend_count++] = spend_val;
             save_state(&st);
             send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /whatif ", 13) == 0) {
+            /* Ask Before You Buy: answers only, never saves (no save_state here). */
+            char *body = strstr(buffer, "\r\n\r\n");
+            PlanState st;
+            if (!body || !load_state(&st)) REJECT("ERR_NO_PLAN");
+            body += 4;
+            if (st.goal_count == 0) REJECT("ERR_NO_GOALS");
+            char *endptr = NULL;
+            double price = strtod(body, &endptr);
+            if (endptr == body || !isfinite(price) || price <= 0.0) REJECT("ERR_INVALID_PRICE");
+            if (price > MAX_AMOUNT || st.spent_today + price > MAX_AMOUNT) REJECT("ERR_AMOUNT_TOO_LARGE");
+            int hn = load_history(g_history, MAX_HISTORY);
+            StreakInfo streaks = compute_streaks(g_history, hn, st.current_date);
+            DailyMetrics m;
+            compute_daily_metrics(&st, &streaks, &m, 0);
+            if (m.days_left <= 0) REJECT("ERR_DEADLINE_REACHED");
+            static char answer[4096];
+            format_whatif(&st, &streaks, price, answer, sizeof(answer));
+            send_response(client_socket, "text/plain", answer);
         }
         else if (strncmp(buffer, "POST /undospend ", 16) == 0) {
             /* Takes back today's most recent expense (typo fix). Closed days are final. */

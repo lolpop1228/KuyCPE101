@@ -77,6 +77,17 @@ The overspend is **paid back over the next 7 days** instead of being taken out o
 * **Big-expense check:** before logging an expense bigger than the cash left, or more than 3× today's allowance, the page asks "If it's a typo, press Cancel."
 * **Fix cash** (`POST /setcash`): the user types ALL the money they really have right now, goal jars included (what a banking app shows). The server keeps the jars locked and sets `balance = real − jars + spentToday`, since today's expenses only leave `balance` when the day closes. This covers gifts, refunds, side income and forgotten expenses. Typing less than the jars makes cash negative, so the existing ฿0-until-recovered logic takes over.
 
+### 1.8d Ask Before You Buy *(proposal features B + D)*
+* The user types a price **before** buying (`POST /whatif`) and gets the answer to "Can I afford this today, and how many days does it delay my goal?"
+* The server closes two **copies** of today: one with the price added, one without. Both go through the real `close_day()`, so the answer matches what Next Day would do. Nothing is saved: the handler never calls `save_state`.
+* It answers for **both modes**. The user's mode is outlined; the other is marked "if you switch" and uses the same reset as switching mode.
+  * **Chill:** how many days unfinished goals move back, and tomorrow's allowance before → after.
+  * **Discipline:** how much goes into the payback, how many days until it's paid back (with vs without the buy, assuming the user spends exactly each allowance), any rise in Save %, and tomorrow's allowance before → after.
+  * **Per goal (D):** each goal shows *on time*, *+N days → new date*, or *not ready by its date* (from the simulator's per-goal result). Example: "Concert on time, iPad +1 day".
+* A headline says whether it fits today's remaining allowance, how far over it is, or that it's more than the cash on hand.
+* **Buy it** logs the price through the normal `/spend`. **Not now** closes the answer. Any change to the plan clears it, since it would be out of date.
+* Note: tomorrow's allowance can drop by more than the price ÷ days. Buying loses the no-spend bonus, and in Discipline a payback switches off the pre-payday ease (1.1). The what-if shows these effects instead of hiding them.
+
 ### 1.9 Plan Reset, End-of-Day Review & Calendar
 * **Reset Plan** deletes `plan.txt`, `goals.txt`, `history.txt` and `insights.txt` after confirmation.
 * **End-of-Day modal** shows today's spend, the amount locked into goals, tomorrow's cash, any salary deposit, and the mode's reaction (delay or payback plan).
@@ -154,7 +165,7 @@ The JSON keys match the presets in `index.html`: `mode, balance, monthlyIncome, 
 
 Old 21-field `plan.txt` files still load.
 
-Endpoints: `GET / /style.css /app.js /plan /goals /history /insights`, `POST /setup /import /addgoal /movegoal /buygoal /delgoal /setmode /resplit /spend /undospend /setcash /newday /reset`. Any other `GET` returns `404`.
+Endpoints: `GET / /style.css /app.js /plan /goals /history /insights`, `POST /setup /import /addgoal /movegoal /buygoal /delgoal /setmode /resplit /spend /whatif /undospend /setcash /newday /reset`. `/whatif` is the only POST that never saves. Any other `GET` returns `404`.
 
 **C structs:** `PlanState`, `Goal`, `HistoryRow` (transaction log), `DailyMetrics`, `StreakInfo`, `SpendNoise`.
 

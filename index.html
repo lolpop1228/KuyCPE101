@@ -125,6 +125,19 @@
       </div>
       <p class="insights-note" id="insightsNote"></p>
 
+      <!-- ASK BEFORE YOU BUY (read-only what-if) -->
+      <div class="action-panel whatif-panel">
+        <div class="action-title">
+          <span>Ask Before You Buy: what does it cost my goals?</span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="whatifInput" min="0.01" step="0.01" placeholder="Price of the thing you want (฿)..."
+                 onkeydown="if (event.key === 'Enter') askBeforeBuy()" />
+          <button type="button" class="btn btn-whatif" onclick="askBeforeBuy()">Check</button>
+        </div>
+        <div class="whatif-result" id="whatifResult" style="display:none;"></div>
+      </div>
+
       <!-- EXPENSE & NEXT DAY ACTION PANEL -->
       <div class="action-panel">
         <div class="action-title">

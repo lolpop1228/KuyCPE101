@@ -611,6 +611,7 @@ async function loadAll() {
     return;
   }
   const [planRaw, goalsRaw, histRaw, insRaw] = texts;
+  hideWhatif();   /* any earlier what-if answer is about a plan that just changed */
 
   const planText = planRaw.trim();
   const parts = planText.split('|');
@@ -1244,6 +1245,139 @@ async function fixCash() {
   if (val < locked - 0.005 &&
       !confirm(`${formatBaht(val)} is less than your goal savings (${formatBaht(locked)}).\nThe jars stay locked, so your cash goes negative and spending drops to ฿0 until it recovers. Continue?`)) return;
   if (await postAction('/setcash', String(val), 'Could not update cash')) loadAll();
+}
+
+/* ===== Ask Before You Buy =====
+ * POST /whatif runs the real day-close on copies of the plan in C and
+ * saves nothing. The page only words the answer. */
+let whatifPrice = null;
+
+function hideWhatif() {
+  whatifPrice = null;
+  const box = document.getElementById('whatifResult');
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+}
+
+async function askBeforeBuy() {
+  const valStr = document.getElementById('whatifInput').value;
+  const price = parseFloat(valStr);
+  if (!valStr || !Number.isFinite(price) || price <= 0) {
+    alert(backendErrorMessages.ERR_INVALID_PRICE);
+    return;
+  }
+  let res;
+  try {
+    res = await fetch('/whatif', { method: 'POST', body: String(price) });
+  } catch (err) {
+    alert(backendErrorMessages.ERR_NETWORK);
+    return;
+  }
+  const text = (await res.text()).trim();
+  if (!res.ok) {
+    alert(backendErrorMessages[text] || `Could not check this purchase (${text || res.status}).`);
+    return;
+  }
+  const w = {};
+  text.split('\n').forEach(line => {
+    const eq = line.indexOf('=');
+    if (eq > 0) w[line.slice(0, eq)] = line.slice(eq + 1);
+  });
+  whatifPrice = price;
+  renderWhatif(w);
+}
+
+function whatifGoalList(w, mode) {
+  const n = parseInt(w.goal_count) || 0;
+  let html = '<ul class="whatif-goals">';
+  for (let i = 1; i <= n; i++) {
+    const g = currentGoals[i - 1];
+    const name = g ? escapeHtml(g.name) : `Goal #${i}`;
+    const shift = parseInt(w[`${mode}_goal${i}_shift`]) || 0;
+    const ok = w[`${mode}_goal${i}_ok`] !== '0';
+    const date = escapeHtml(w[`${mode}_goal${i}_deadline`] || '');
+    let right;
+    if (!ok) right = `<span class="late">not ready by ${date}${shift > 0 ? ` (even +${shift} day(s))` : ''}</span>`;
+    else if (shift > 0) right = `<span class="late">+${shift} day(s) → ${date}</span>`;
+    else right = '<span class="on-time">on time</span>';
+    html += `<li><span>#${i} ${name}</span>${right}</li>`;
+  }
+  return html + '</ul>';
+}
+
+function whatifOptionHtml(w, mode) {
+  const num = k => parseFloat(w[`${mode}_${k}`]) || 0;
+  const int = k => parseInt(w[`${mode}_${k}`]) || 0;
+  const isCurrent = (w.mode === mode);
+  const title = mode === 'chill' ? 'Chill: move dates' : 'Discipline: keep dates';
+  const tag = isCurrent ? 'your mode' : 'if you switch';
+  const lines = [];
+  const capNow = num('base_tomorrow_cap'), capBuy = num('tomorrow_cap');
+  const capLine = Math.abs(capNow - capBuy) > 0.005
+    ? `Tomorrow's allowance: ${formatBaht(capNow)} → <strong>${formatBaht(capBuy)}</strong>.`
+    : `Tomorrow's allowance stays ${formatBaht(capBuy)}.`;
+
+  if (!int('still_ok')) {
+    lines.push('<strong>Your goals can no longer all be fully saved for</strong>, even with this mode\'s recovery. Lower or cancel a goal, or skip this buy.');
+  }
+  if (mode === 'chill') {
+    const d = int('delay');
+    if (d > 0) lines.push(`Your split stays the same, so unfinished goals move back <strong>${d} day(s)</strong>.`);
+    else if (int('still_ok')) lines.push('No goal date moves: your plan has enough room.');
+    lines.push(capLine);
+  } else {
+    const extra = num('debt') - num('base_debt');
+    if (extra > 0.005) {
+      const days = int('debt_clear_days'), baseDays = int('base_debt_clear_days');
+      const when = days < 0 ? 'takes more than 90 days' : `is done in <strong>${days} day(s)</strong>`;
+      const vs = num('base_debt') > 0.005 && baseDays >= 0 ? ` (without this buy: ${baseDays})` : '';
+      lines.push(`${formatBaht(extra)} is paid back from the next days' allowances. The payback ${when}${vs}.`);
+    }
+    if (num('save_pct') > (parseFloat(currentPlan?.savePct) || 0) + 0.05) {
+      lines.push(`Your Save split rises to <strong>${num('save_pct').toFixed(0)}%</strong> until it's recovered.`);
+    }
+    if (int('delay') > 0) lines.push(`Even 100% Save isn't enough, so dates move back <strong>${int('delay')} day(s)</strong>.`);
+    lines.push(capLine);
+  }
+  return `<div class="whatif-option${isCurrent ? ' current' : ''}">
+    <h4>${title}<small>${tag}</small></h4>
+    ${lines.map(l => `<p>${l}</p>`).join('')}
+    ${whatifGoalList(w, mode)}
+  </div>`;
+}
+
+function renderWhatif(w) {
+  const price = parseFloat(w.price);
+  const left = parseFloat(w.left_today);
+  let cls, head, sub;
+  if (w.over_cash === '1') {
+    cls = 'bad';
+    head = `${formatBaht(price)} is more than the cash you have (${formatBaht(Math.max(0, parseFloat(w.cash_left)))}).`;
+    sub = 'Buying it would put your cash below zero.';
+  } else if (w.fits_today === '1') {
+    cls = 'ok';
+    head = `Yes, it fits today. ${formatBaht(Math.max(0, left - price))} left after buying it.`;
+    sub = 'Today\'s allowance covers it.';
+  } else {
+    cls = 'warn';
+    head = `That's ${formatBaht(price - Math.max(0, left))} over what's left today (${formatBaht(Math.max(0, left))}).`;
+    sub = 'Here is what each mode would do about it:';
+  }
+  const box = document.getElementById('whatifResult');
+  box.innerHTML = `
+    <div class="whatif-headline ${cls}">${head}<span>${sub}</span></div>
+    <div class="whatif-options">${whatifOptionHtml(w, 'chill')}${whatifOptionHtml(w, 'discipline')}</div>
+    <div class="whatif-actions">
+      <button type="button" class="chip" onclick="hideWhatif()">Not now</button>
+      <button type="button" class="btn" onclick="buyFromWhatif()">Buy it (log ${formatBaht(price)})</button>
+    </div>`;
+  box.style.display = 'block';
+}
+
+async function buyFromWhatif() {
+  if (whatifPrice === null) return;
+  if (!await postAction('/spend', String(whatifPrice), 'Could not log expense')) return;
+  document.getElementById('whatifInput').value = '';
+  loadAll();   /* also clears the answer: it no longer matches the plan */
 }
 
 addSetupGoalRow();
