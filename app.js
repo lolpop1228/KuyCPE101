@@ -57,7 +57,7 @@ const backendErrorMessages = {
   ERR_AMOUNT_TOO_LARGE: "That amount is too large (the limit is ฿1,000,000,000). Check for an extra zero.",
   ERR_NOTHING_TO_UNDO: "There is no expense from today left to undo.",
   ERR_INVALID_CASH: "Your real cash must be 0 or a positive number.",
-  ERR_NETWORK: "Cannot reach the PocketGoal server. Is app.exe still running?"
+  ERR_NETWORK: "Cannot reach the DreamCatcher server. Is app.exe still running?"
 };
 
 /* POSTs to the server and reports any failure. Returns true on success. */

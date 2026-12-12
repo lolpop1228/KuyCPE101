@@ -1,6 +1,6 @@
-# PocketGoal — Features & Design Decisions
+# DreamCatcher — Features & Design Decisions
 
-PocketGoal is a lightweight, zero-dependency local web app: a **C (WinSock2) backend** (`server.c`) and a **vanilla HTML/CSS/JS frontend** (`index.html` for the layout, `style.css` for the styling, `app.js` for the page logic). It budgets daily spending while saving toward up to three prioritized goals. It adapts to real spending behavior, month-end paydays and weekdays, and forecasts how likely the goals are to succeed.
+DreamCatcher is a lightweight, zero-dependency local web app: a **C (WinSock2) backend** (`server.c`) and a **vanilla HTML/CSS/JS frontend** (`index.html` for the layout, `style.css` for the styling, `app.js` for the page logic). It budgets daily spending while saving toward up to three prioritized goals. It adapts to real spending behavior, month-end paydays and weekdays, and forecasts how likely the goals are to succeed.
 
 All maths runs in C. The browser only displays what `server.c` writes.
 

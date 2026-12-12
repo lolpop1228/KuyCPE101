@@ -1283,7 +1283,7 @@ int main(void) {
         PlanState st;
         if (load_state(&st)) save_state(&st);
     }
-    printf("PocketGoal running at http://localhost:%d\n", PORT);
+    printf("DreamCatcher running at http://localhost:%d\n", PORT);
 
     while (1) {
         addrlen = sizeof(address);
