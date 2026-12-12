@@ -126,6 +126,7 @@ The overspend is **paid back over the next 7 days** instead of being taken out o
 * **Insights** has two charts drawn in plain SVG (no library), plus the money breakdown, streak and payback:
   * **Will I make it?** (Monte Carlo): the chance each goal is fully saved by each date, with the buy date marked and its exact on-time %. The C forecast records *when* each goal gets fully saved in each of the 1,000 timelines and writes the 5%…100% points (`mc_goalN_cdf`), so the curve is exact data, not smoothed.
   * **Your spending** (EMA + z-score): the last 20 days and today against each day's allowance, with the "usual range" (EW mean ± 2 SD) the z-score is measured against.
+* **Desktop (1000px and wider):** the tab bar becomes a left sidebar, the page widens to about 1040px, and cards sit two per row (Today: goal + Log expense; Insights: the two charts side by side; Goals: one card per goal). Narrower screens keep the phone layout.
 * Colours: white base; KMUTT orange `#FA4616` for actions and "over"; yellow `#FFC72C` for highlights; grey `#7B8189` only for secondary text.
 * **Installable:** `manifest.webmanifest` + `icon.svg`, so Chrome/Edge offer "Install app" and it opens in its own window. The server is still `127.0.0.1` only (1.11), so a phone can't reach it unless that is changed on purpose.
 

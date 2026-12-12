@@ -407,3 +407,41 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .card > .section-head { margin: 0 0 4px; }
 .card > .section-sub { margin: 0; }
+
+/* ---------- Desktop: sidebar nav, wider page, cards side by side ---------- */
+@media (min-width: 1000px) {
+  :root { --sidebar-w: 200px; }
+  body { padding-bottom: 32px; }
+  body.has-plan { padding-left: var(--sidebar-w); }
+  .hero { border-radius: 0 0 32px 32px; padding-left: 32px; padding-right: 32px; }
+  .hero-inner, .container { max-width: 1040px; }
+  .container { padding: 0 24px; }
+
+  .tabbar {
+    top: 0; right: auto; width: var(--sidebar-w);
+    flex-direction: column; justify-content: flex-start; gap: 4px;
+    border-top: none; border-right: 1px solid var(--line);
+    padding: 24px 12px;
+  }
+  .tab {
+    flex: none; max-width: none; flex-direction: row; gap: 12px;
+    font-size: 14.5px; padding: 11px 14px; justify-content: flex-start;
+  }
+  .tab:hover { background: var(--page); color: var(--ink); }
+  .tab.active { background: var(--orange-soft); color: var(--orange); }
+
+  /* two columns; anything that should stay wide spans both */
+  body[data-view="today"] .view-today,
+  body[data-view="insights"] .view-insights,
+  body[data-view="more"] .view-more {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start;
+  }
+  .view-today > *, .view-insights > *, .view-more > * { margin-bottom: 0; min-width: 0; }
+  .view-today > .alert-hero, .view-today > .btn-fix-split, .view-today > .ready-hero,
+  .view-today > .whatif-panel, .view-today > .btn-nextday,
+  .view-insights > .insights-note { grid-column: 1 / -1; }
+  .view-today > .focus-card { align-self: stretch; }
+  .btn-nextday { margin: 0; }
+
+  .goal-queue-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+}
