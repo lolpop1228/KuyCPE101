@@ -1,6 +1,6 @@
 # PocketGoal — Features & Design Decisions
 
-PocketGoal is a lightweight, zero-dependency local web app: a **C (WinSock2) backend** (`server.c`) and a **vanilla HTML/CSS/JS frontend** (`index.html`). It budgets daily spending while saving toward up to three prioritized goals. It adapts to real spending behavior, month-end paydays and weekdays, and forecasts how likely the goals are to succeed.
+PocketGoal is a lightweight, zero-dependency local web app: a **C (WinSock2) backend** (`server.c`) and a **vanilla HTML/CSS/JS frontend** (`index.html` for the layout, `style.css` for the styling, `app.js` for the page logic). It budgets daily spending while saving toward up to three prioritized goals. It adapts to real spending behavior, month-end paydays and weekdays, and forecasts how likely the goals are to succeed.
 
 All maths runs in C. The browser only displays what `server.c` writes.
 
@@ -154,7 +154,7 @@ The JSON keys match the presets in `index.html`: `mode, balance, monthlyIncome, 
 
 Old 21-field `plan.txt` files still load.
 
-Endpoints: `GET / /plan /goals /history /insights`, `POST /setup /import /addgoal /movegoal /buygoal /delgoal /setmode /resplit /spend /undospend /setcash /newday /reset`. Any other `GET` returns `404`.
+Endpoints: `GET / /style.css /app.js /plan /goals /history /insights`, `POST /setup /import /addgoal /movegoal /buygoal /delgoal /setmode /resplit /spend /undospend /setcash /newday /reset`. Any other `GET` returns `404`.
 
 **C structs:** `PlanState`, `Goal`, `HistoryRow` (transaction log), `DailyMetrics`, `StreakInfo`, `SpendNoise`.
 
@@ -164,7 +164,7 @@ Endpoints: `GET / /plan /goals /history /insights`, `POST /setup /import /addgoa
 
 | Decision | Choice | Why |
 |---|---|---|
-| Architecture | Single-file C HTTP server + flat pipe-delimited files + single-file HTML/JS | No external libraries, compiles instantly with `gcc`, state files are readable for grading, the server is the source of truth |
+| Architecture | Single-file C HTTP server + flat pipe-delimited files + plain HTML, CSS and JS files | No external libraries, compiles instantly with `gcc`, state files are readable for grading, the server is the source of truth |
 | Logging spends | Users log each expense | Needed for streaks, anomaly detection and the forecast. Slip/OCR import is the planned future upgrade |
 | Income | Fixed monthly salary paid on the last day of the month | Simple and predictable for a student project |
 | Date maths | Integer day numbers (days since 1970-01-01), no `mktime` | No timezone/DST surprises, and fast enough to run 1,000 Monte Carlo timelines on every request |
@@ -190,7 +190,7 @@ gcc -O2 server.c -o app.exe -lws2_32
 ./app.exe            # then open http://localhost:8080
 ```
 
-Run it from the folder that contains `index.html`. State files are created there and are git-ignored.
+Run it from the folder that contains `index.html`, `style.css` and `app.js`. State files are created there and are git-ignored.
 
 > `app.exe` in the repo is built from the **old** `server.c`. Rebuild it on Windows before demoing.
 

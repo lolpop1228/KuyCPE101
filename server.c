@@ -1305,6 +1305,18 @@ int main(void) {
             send_response(client_socket, "text/html", html);
             free(html);
         }
+        /* The page's stylesheet and script: only these two names, so no other
+         * file in the folder can be fetched. */
+        else if (strncmp(buffer, "GET /style.css ", 15) == 0) {
+            char *css = read_file("style.css");
+            send_response(client_socket, "text/css", css);
+            free(css);
+        }
+        else if (strncmp(buffer, "GET /app.js ", 12) == 0) {
+            char *js = read_file("app.js");
+            send_response(client_socket, "application/javascript", js);
+            free(js);
+        }
         else if (strncmp(buffer, "GET /plan ", 10) == 0) {
             char *plan = read_file("plan.txt");
             send_response(client_socket, "text/plain", plan);
