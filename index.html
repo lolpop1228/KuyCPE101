@@ -502,6 +502,10 @@
       cursor: pointer;
     }
     .chip:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .date-behind-banner { margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; font-size: 13px; line-height: 1.5; }
+    .goal-late-tag { font-size: 11px; font-weight: 800; color: #b45309; background: #fef3c7; padding: 2px 8px; border-radius: 999px; }
+    .today-spends-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12.5px; color: #64748b; }
+    .link-btn { background: none; border: none; padding: 0; color: #2563eb; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
 
     .input-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
     input {
@@ -956,6 +960,7 @@
 
     <!-- ACTIVE DASHBOARD -->
     <div class="card" id="dashboard" style="display:none;">
+      <div class="date-behind-banner" id="dateBehindBanner" style="display:none;"></div>
       <div class="alert-hero" id="alertHero">
         <div class="alert-hero-header">
           <div class="alert-icon">!</div>
@@ -1066,6 +1071,10 @@
           <input type="number" id="spendInput" min="0.01" placeholder="Enter amount spent today (positive number)..." step="0.01" />
           <button type="button" class="btn" onclick="logSpend()">Add Expense</button>
         </div>
+        <div class="today-spends-row" id="todaySpendsRow" style="display:none;">
+          <span id="todaySpendsList"></span>
+          <button type="button" class="chip" id="undoSpendBtn" onclick="undoLastSpend()">↩ Undo last</button>
+        </div>
 
         <button type="button" class="btn btn-nextday" id="nextDayBtn" onclick="openNextDayConfirm()">
           <span>Next Day → Review & Lock Today's Progress</span>
@@ -1166,6 +1175,13 @@
           <span class="mock-tests">Tests: amortization floor (allowance capped at 50% cut) and debt carry-over.</span>
           <span class="mock-try">Try: spend under the cap; underspending repays the debt faster.</span>
         </button>
+
+        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('lock_ease')">
+          <strong>9. Pre-Payday Lock Ease</strong>
+          <span>Only ฿1,900 left until a ฿10k month-end salary, 70% save, ฿12,000 goal in 60 days.</span>
+          <span class="mock-tests">Tests: before the first payday only the saving the deadline needs is locked (here 0%); the salaries do the saving.</span>
+          <span class="mock-try">Try: compare the Spend / Day with preset 3, then Next Day until payday and watch the 70% lock return. (Least visible on the last day of a month.)</span>
+        </button>
       </div>
 
       <div class="mock-box" id="customMockBox" style="display:none; margin-bottom:0;">
@@ -1217,11 +1233,13 @@
         <div class="field">
           <label>Current Cash On Hand (฿ ≥ 0)</label>
           <input type="number" id="balance" min="0" placeholder="e.g. 8000" step="0.01" />
+          <div class="helper-hint">Leave out money set aside for bills due before payday (rent, internet…).</div>
         </div>
 
         <div class="field">
           <label>Monthly Salary (End of Month) (฿ ≥ 0)</label>
           <input type="number" id="monthlyIncome" min="0" placeholder="e.g. 25000 (0 if none)" value="0" step="0.01" />
+          <div class="helper-hint">Enter it <b>after</b> rent and fixed bills — what's left for you.</div>
         </div>
 
         <div class="field">
@@ -1324,6 +1342,9 @@
       ERR_BAD_REQUEST: "The server could not understand that request.",
       ERR_FORBIDDEN: "The server refused the request. Open the app at http://localhost:8080.",
       ERR_WRITE_FAILED: "The server could not save your data. Check that the app folder is writable.",
+      ERR_AMOUNT_TOO_LARGE: "That amount is too large (the limit is ฿1,000,000,000). Check for an extra zero.",
+      ERR_NOTHING_TO_UNDO: "There is no expense from today left to undo.",
+      ERR_INVALID_CASH: "Your real cash must be 0 or a positive number.",
       ERR_NETWORK: "Cannot reach the PocketGoal server. Is app.exe still running?"
     };
 
@@ -1375,13 +1396,33 @@
         .replace(/"/g, '"');
     }
 
+    /* Today's date in Thailand (UTC+7 all year, no daylight saving),
+     * whatever timezone this PC is set to. Matches the server. */
     function getTodayISO() {
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const dd = String(now.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
+      return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
     }
+
+    function daysBetweenISO(fromISO, toISO) {
+      return Math.round((Date.parse(toISO + 'T00:00:00Z') - Date.parse(fromISO + 'T00:00:00Z')) / 86400000);
+    }
+
+    /* The app's date only moves on Next Day. If it falls behind the real
+     * (Bangkok) date, say so. Ahead is fine: that's the demo fast-forward. */
+    function renderDateBehindBanner() {
+      const el = document.getElementById('dateBehindBanner');
+      if (!el) return;
+      const behind = currentPlan ? daysBetweenISO(currentPlan.currentDate, getTodayISO()) : 0;
+      if (behind <= 0) {
+        el.style.display = 'none';
+        return;
+      }
+      el.style.display = 'block';
+      el.innerHTML = `<strong>The app is ${behind} day${behind === 1 ? '' : 's'} behind.</strong> ` +
+        `It's on <strong>${currentPlan.currentDate}</strong>, but today is <strong>${getTodayISO()}</strong> (Bangkok). ` +
+        `For each missed day: log what you spent that day, then press <strong>Next Day</strong> ` +
+        `(${behind} time${behind === 1 ? '' : 's'}).`;
+    }
+    setInterval(renderDateBehindBanner, 60000);
 
     function addDaysISO(dateStr, daysToAdd) {
       const [y, m, d] = dateStr.split('-').map(Number);
@@ -1646,6 +1687,13 @@
           goals: [{ name: 'Gaming Mouse', price: 2500, deadline: addDaysISO(today, 30), saved: 600 }],
           history: buildHistory(today, 5, 110, i => (i === 2 ? 300 : 80))
         });
+      } else if (presetName === 'lock_ease') {
+        await sendImportObject({
+          mode: 'chill', balance: 1900, monthlyIncome: 10000, savePct: 70,
+          currentDate: today, spentToday: 0, daysPassed: 0,
+          goals: [{ name: 'Katana', price: 12000, deadline: addDaysISO(today, 60), saved: 0 }],
+          history: []
+        });
       }
     }
 
@@ -1706,8 +1754,14 @@
     async function deleteGoal(idx) {
       const g = currentGoals[idx];
       if (!g) return;
-      const ok = confirm(`Remove "${g.name}" from the queue?\n\nIts locked ${formatBaht(g.saved)} goes back into your cash on hand.`);
-      if (!ok) return;
+      const lines = [`Cancel "${g.name}"? This cannot be undone.`];
+      lines.push(g.saved > 0.005
+        ? `Its locked ${formatBaht(g.saved)} goes back into your cash on hand.`
+        : `Nothing has been locked for it yet, so your cash does not change.`);
+      const next = currentGoals[idx + 1];
+      if (idx === 0 && next) lines.push(`"${next.name}" becomes goal #1 and gets all future savings.`);
+      if (currentGoals.length === 1) lines.push(`This is your last goal: Next Day pauses until you add a new one.`);
+      if (!confirm(lines.join('\n\n'))) return;
       if (await postAction('/delgoal', String(idx), 'Could not remove goal')) loadAll();
     }
 
@@ -1882,8 +1936,13 @@
         bonus: parseFloat(parts[26] ?? 0),
         installment: parseFloat(parts[27] ?? 0),
         previewDebt: parseFloat(parts[28] ?? 0),
-        previewAmortDays: parseInt(parts[29] ?? 0)
+        previewAmortDays: parseInt(parts[29] ?? 0),
+        todaySavePct: parseFloat(parts[30] ?? parts[3]),
+        todaySpends: (parts[31] && parts[31] !== '-') ? parts[31].split(',').map(Number).filter(Number.isFinite) : [],
+        previewLateGoals: parseInt(parts[32] ?? 0) || 0
       };
+      currentPlan.eased = currentPlan.todaySavePct < currentPlan.savePct - 0.05;
+      renderDateBehindBanner();
 
       currentInsights = {};
       insRaw.trim().split('\n').forEach(line => {
@@ -1904,7 +1963,8 @@
               saved: parseFloat(gp[3]),
               delayedDays: parseInt(gp[4]),
               pendingDelay: parseInt(gp[5]),
-              status: gp[6]
+              status: gp[6],
+              lateDays: parseInt(gp[7] ?? 0) || 0
             });
           }
         });
@@ -1972,7 +2032,7 @@
         : `Today's 100% Pool: <strong>${formatBaht(p.daily100)}</strong>`;
 
       document.getElementById('walletMeta').innerHTML =
-        `<span>Cash On Hand: <strong style="color:${p.balance < 0 ? '#dc2626' : '#0f172a'}">${formatBaht(p.balance)}</strong></span> • ` +
+        `<span>Cash On Hand: <strong style="color:${p.balance < 0 ? '#dc2626' : '#0f172a'}">${formatBaht(p.balance)}</strong> <button type="button" class="link-btn" onclick="fixCash()">Fix cash</button></span> • ` +
         (p.monthlyIncome > 0 ? `<span>Upcoming Salaries: <strong>+${formatBaht(futurePaydaySum)}</strong></span> • ` : '') +
         `<span>${poolBasisText}</span> • ` +
         `<span>Total Goals: <strong>${formatBaht(totalGoalsSaved)} / ${formatBaht(totalGoalsPrice)}</strong></span>`;
@@ -2018,7 +2078,8 @@
               <span class="priority-badge">Priority #${idx + 1}</span>
               <span class="goal-item-name">${escapeHtml(g.name)}</span>
               <span class="goal-state-tag ${g.status}">${tagText}</span>
-              ${g.delayedDays > 0 ? `<span style="font-size:11px; font-weight:700; color:#d97706;">+${g.delayedDays}d delayed</span>` : ''}
+              ${g.lateDays > 0 ? `<span class="goal-late-tag" title="It missed its date, so the app moved it to the earliest date it can be funded.">LATE +${g.lateDays}d (new date set for you)</span>` : ''}
+              ${g.delayedDays - g.lateDays > 0 ? `<span style="font-size:11px; font-weight:700; color:#d97706;">+${g.delayedDays - g.lateDays}d delayed</span>` : ''}
             </div>
             <div class="goal-controls">
               ${buyButtonHtml}
@@ -2039,16 +2100,19 @@
       });
 
       const activeGoal = currentGoals.find(g => g.saved + 0.005 < g.price);
-      document.getElementById('saveLabel').textContent = `Save / Day (${p.savePct}%)`;
+      document.getElementById('saveLabel').textContent = p.eased
+        ? `Save / Day (${p.todaySavePct}% • eased from ${p.savePct}%)`
+        : `Save / Day (${p.savePct}%)`;
       document.getElementById('dailySaveDisplay').textContent = formatBaht(p.dailySave);
       document.getElementById('saveSub').textContent = activeGoal ? `Funding #1: ${activeGoal.name}` : (currentGoals.length > 0 ? `All goals 100% locked` : `No active goals`);
 
       const spendMetricCard = document.getElementById('spendMetricCard');
       spendMetricCard.className = p.effCap <= 0.005 ? 'metric amber' : 'metric green';
-      document.getElementById('spendLabel').textContent = `Spend / Day (${p.spendPct}%)`;
+      const todaySpendPct = Math.round((100 - p.todaySavePct) * 10) / 10;
+      document.getElementById('spendLabel').textContent = `Spend / Day (${todaySpendPct}%)`;
       document.getElementById('dailySpendDisplay').textContent = formatBaht(p.effCap);
       const capParts = [(p.daysToPayday > 0)
-        ? `Phase 1: ${p.spendPct}% of cash until payday`
+        ? `Phase 1: ${todaySpendPct}% of cash until payday`
         : `${p.spendPct}% of ${formatBaht(p.daily100)}`];
       capParts.push(`${currentInsights.weekday || ''} ×${p.weekdayWeight.toFixed(2)}`);
       if (p.bonus > 0.005) capParts.push(`+${formatBaht(p.bonus)} no-spend bonus`);
@@ -2064,6 +2128,15 @@
         ? `Left today: ${formatBaht(p.leftToday)}`
         : `Over limit by ${formatBaht(Math.abs(p.leftToday))}`;
       leftEl.style.color = p.leftToday < 0 ? '#dc2626' : '#64748b';
+
+      const spendsRow = document.getElementById('todaySpendsRow');
+      spendsRow.style.display = p.todaySpends.length ? 'flex' : 'none';
+      if (p.todaySpends.length) {
+        document.getElementById('todaySpendsList').textContent =
+          `Today's expenses: ${p.todaySpends.map(formatBaht).join(' + ')}`;
+        document.getElementById('undoSpendBtn').textContent =
+          `↩ Undo last (${formatBaht(p.todaySpends[p.todaySpends.length - 1])})`;
+      }
 
       document.getElementById('goalSavedDisplay').textContent = formatBaht(totalGoalsSaved);
       document.getElementById('goalSavedSub').textContent = `Remaining: ${formatBaht(Math.max(0, totalGoalsPrice - totalGoalsSaved))}`;
@@ -2105,6 +2178,15 @@
         nextDayBtn.innerHTML = '<span>Next Day → Review & Lock Today\'s Progress</span>';
       }
 
+      /* Chill delays deadlines, but a delay only helps when a salary is coming:
+       * with no income, more days just means more days of spending. */
+      const noSalaryChill = p.mode !== 'discipline' && !(p.monthlyIncome > 0);
+      const planBroken = p.reqSavePct > Math.ceil(p.savePct);
+      const noSalaryNote = `<strong>No salary is coming, so Chill Mode can't push deadlines back</strong> — extra days would just be extra days of spending. ` +
+        (p.reqSavePct <= 100
+          ? `Raise your Save % to <strong>${p.reqSavePct}%</strong>, or cancel/lower a goal.`
+          : `Spend less than the allowance, add money with <strong>Fix cash</strong>, or cancel a goal.`);
+
       if (p.status === 'CANT_AFFORD') {
         alertHero.style.display = 'block';
         alertTitle.textContent = 'FAIL — Total Projected Cash Below Remaining Goal Price';
@@ -2129,6 +2211,9 @@
           if (p.pendingDelay > 0) {
             alertTitle.textContent = `Chill Mode: Overspent Today — Deadlines Will Delay by +${p.pendingDelay} Day${p.pendingDelay === 1 ? '' : 's'}`;
             alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. Rolling to tomorrow keeps your <strong>${formatBaht(totalGoalsSaved)}</strong> locked fund safe and pushes uncompleted goal deadlines back by <strong>+${p.pendingDelay} day${p.pendingDelay === 1 ? '' : 's'}</strong>.`;
+          } else if (noSalaryChill && planBroken) {
+            alertTitle.textContent = 'Chill Mode: Overspent Today — No Salary, So Deadlines Can\'t Move';
+            alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>. ${noSalaryNote}`;
           } else {
             alertTitle.textContent = 'Chill Mode: Overspent Today — Plan Still Hits Every Deadline';
             alertReason.innerHTML = `You exceeded today's <strong>${formatBaht(p.effCap)}</strong> limit by <strong>${formatBaht(Math.abs(p.leftToday))}</strong>, but your plan has enough slack, so no deadline needs to move.`;
@@ -2149,19 +2234,25 @@
         alertHero.className = 'alert-hero warn-split';
         if (p.reqSavePct <= 100) {
           alertTitle.textContent = `Save ${p.savePct}% Won't Hit All Deadlines — Need ${p.reqSavePct}% Save`;
-          alertReason.innerHTML = `Your locked goal funds (<strong>${formatBaht(totalGoalsSaved)}</strong>) stay completely safe! Switch to <strong>${p.reqSavePct}% Save / ${100 - p.reqSavePct}% Spend</strong> to fund all priority goals by their target dates.`;
+          alertReason.innerHTML = `Your locked goal funds (<strong>${formatBaht(totalGoalsSaved)}</strong>) stay completely safe! Switch to <strong>${p.reqSavePct}% Save / ${100 - p.reqSavePct}% Spend</strong> to fund all priority goals by their target dates.` +
+            (noSalaryChill ? ` ${noSalaryNote}` : '');
           fixSplitBtn.style.display = 'inline-block';
           fixSplitBtn.textContent = `Keep Locked Funds & Switch to ${p.reqSavePct}% Save / ${100 - p.reqSavePct}% Spend`;
           fixSplitBtn.onclick = () => applyKeepFundResplit(p.reqSavePct);
         } else {
           alertTitle.textContent = 'Deadlines Impossible Even at 100% Save — Extend Target Dates';
-          alertReason.innerHTML = `Even saving <strong>100%</strong> of your remaining daily pool cannot reach all goal prices before the current target dates. Extend your goal deadlines or switch to Chill Mode to delay.`;
+          alertReason.innerHTML = noSalaryChill
+            ? `Even saving <strong>100%</strong> of your remaining daily pool cannot reach all goal prices before the current target dates. ${noSalaryNote}`
+            : `Even saving <strong>100%</strong> of your remaining daily pool cannot reach all goal prices before the current target dates. Doing nothing is OK: when a goal's date arrives unfunded, the app moves it to the earliest date it can be funded.`;
         }
       } else if (p.status === 'PRE_PAYDAY_SURVIVAL') {
         alertHero.style.display = 'block';
         alertHero.className = 'alert-hero phase1-survival';
         alertTitle.textContent = `Phase 1: Surviving ${p.daysToPayday} Day${p.daysToPayday === 1 ? '' : 's'} Until Month-End Salary`;
-        alertReason.innerHTML = `Your daily pool (<strong>${formatBaht(p.daily100)}/day</strong> → <strong>${formatBaht(p.dailySave)}</strong> Save / <strong>${formatBaht(p.effCap)}</strong> Spend) is calculated strictly from your <strong>${formatBaht(p.balance)}</strong> cash on hand so you don't run out before payday. Once your <strong>+${formatBaht(p.monthlyIncome)}</strong> salary arrives at month-end, your daily goal savings automatically ramp up for Phase 2!`;
+        const easeNote = p.eased
+          ? ` <strong>Lock eased:</strong> your salary can carry the goals, so until your first payday only <strong>${p.todaySavePct}%</strong> is locked instead of ${p.savePct}% (just what the deadlines need).`
+          : '';
+        alertReason.innerHTML = `Your daily pool (<strong>${formatBaht(p.daily100)}/day</strong> → <strong>${formatBaht(p.dailySave)}</strong> Save / <strong>${formatBaht(p.effCap)}</strong> Spend) is calculated strictly from your <strong>${formatBaht(p.balance)}</strong> cash on hand so you don't run out before payday.${easeNote} Once your <strong>+${formatBaht(p.monthlyIncome)}</strong> salary arrives at month-end, your daily goal savings automatically ramp up for Phase 2!`;
       } else if (p.status === 'WAITING_DEADLINE') {
         readyHero.style.display = 'block';
         readyHero.className = 'ready-hero waiting-hold';
@@ -2256,6 +2347,11 @@
         <div class="summary-row highlight-green">
           <span>Month-End Salary Deposit (${tomorrowDate})</span>
           <strong>+${formatBaht(p.monthlyIncome)}</strong>
+        </div>` : ''}
+        ${p.previewLateGoals > 0 ? `
+        <div class="summary-row highlight-red">
+          <span>Missed Target Date</span>
+          <strong>${p.previewLateGoals} goal${p.previewLateGoals === 1 ? '' : 's'} → new date set automatically</strong>
         </div>` : ''}
         <div class="summary-row">
           <span>Cash Balance Tomorrow (${tomorrowDate})</span>
@@ -2377,6 +2473,19 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    /* One wrong digit should not wreck the plan: ask before logging an
+     * expense bigger than the cash left or 3x today's whole allowance. */
+    function confirmBigSpend(amount) {
+      const p = currentPlan;
+      if (!p) return true;
+      const cashLeft = p.balance - p.spentToday;
+      const reasons = [];
+      if (amount > cashLeft + 0.005) reasons.push(`more than the cash you have left (${formatBaht(Math.max(0, cashLeft))})`);
+      else if (p.effCap > 0.005 && amount > 3 * p.effCap) reasons.push(`more than 3× today's allowance (${formatBaht(p.effCap)})`);
+      if (!reasons.length) return true;
+      return confirm(`Log ${formatBaht(amount)}?\n\nThat is ${reasons[0]}.\nIf it's a typo, press Cancel.`);
+    }
+
     async function logSpend() {
       const valStr = document.getElementById('spendInput').value;
       const valNum = parseFloat(valStr);
@@ -2384,6 +2493,7 @@
         alert("Expense amount must be a finite number greater than 0 (negative or zero expenses are not allowed).");
         return;
       }
+      if (!confirmBigSpend(valNum)) return;
       if (!await postAction('/spend', String(valNum), 'Could not log expense')) return;
       document.getElementById('spendInput').value = '';
       loadAll();
@@ -2391,7 +2501,36 @@
 
     async function quickSpend(amount) {
       if (!Number.isFinite(amount) || amount <= 0) return;
+      if (!confirmBigSpend(amount)) return;
       if (await postAction('/spend', String(amount), 'Could not log expense')) loadAll();
+    }
+
+    async function undoLastSpend() {
+      if (await postAction('/undospend', '', 'Could not undo expense')) loadAll();
+    }
+
+    /* Reconcile with the real wallet: the user types everything they have,
+     * goal jars included; the server keeps the jars locked. */
+    async function fixCash() {
+      const p = currentPlan;
+      if (!p) return;
+      const locked = currentGoals.reduce((sum, g) => sum + g.saved, 0);
+      const appTotal = p.balance - p.spentToday + locked;
+      const input = prompt(
+        `How much money do you REALLY have right now?\n` +
+        `Count everything, including the ${formatBaht(locked)} saved for goals.\n\n` +
+        `The app thinks you have ${formatBaht(appTotal)}.\n` +
+        `(Use this for gifts, refunds, side income or a forgotten expense.)`,
+        appTotal.toFixed(2));
+      if (input === null) return;
+      const val = parseFloat(input.replace(/[,฿\s]/g, ''));
+      if (!Number.isFinite(val) || val < 0) {
+        alert(backendErrorMessages.ERR_INVALID_CASH);
+        return;
+      }
+      if (val < locked - 0.005 &&
+          !confirm(`${formatBaht(val)} is less than your goal savings (${formatBaht(locked)}).\nThe jars stay locked, so your cash goes negative and spending drops to ฿0 until it recovers. Continue?`)) return;
+      if (await postAction('/setcash', String(val), 'Could not update cash')) loadAll();
     }
 
     addSetupGoalRow();

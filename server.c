@@ -18,6 +18,10 @@
 #define MAX_GOAL_NAME_BYTES 512
 #define MIN_SAVE_PCT 60.0
 #define MAX_HISTORY 4000
+#define MAX_AMOUNT 1000000000.0  /* 1 billion baht: anything bigger is a typo, not a plan */
+#define MAX_TODAY_SPENDS 20
+#define LATE_SEARCH_DAYS 730     /* how far ahead a late goal's new date is searched */
+#define TZ_OFFSET_SECONDS (7 * 3600) /* Asia/Bangkok = UTC+7 all year (no daylight saving) */      /* today's expenses kept for "Undo last expense" */
 
 /* ---- Weekday-aware limits: Mon-Thu get 8 shares, Fri-Sun get 12 shares.
  *      Shares are normalised so one full week still spends exactly 7 "normal" days. */
@@ -31,6 +35,10 @@
  *      next N days, and a day's allowance never drops below 50% of its normal size. */
 #define AMORT_WINDOW_DAYS 7
 #define AMORT_FLOOR_RATIO 0.50
+
+/* ---- Pre-payday ease: before the first salary only the saving the deadlines need
+ *      is locked, checked as if the user overspent by 20% every day (safety buffer). */
+#define EASE_STRESS_RATIO 1.20
 
 /* ---- Monte Carlo forecast */
 #define MC_ITERATIONS 1000
@@ -55,6 +63,7 @@ typedef struct {
     double saved;
     int delayed_days;
     int pending_delay;
+    int late_days;          // days its deadline was auto-moved after it was missed
     char status[64];
 } Goal;
 
@@ -69,6 +78,8 @@ typedef struct {
     double base_save_pct;   // split the user chose; Discipline relaxes back to this
     double amort_debt;      // overspend still being paid back (Discipline only)
     int amort_days_left;    // days left in the payback window
+    double today_spends[MAX_TODAY_SPENDS]; // today's expenses, oldest first (for undo)
+    int today_spend_count;
     int goal_count;
     Goal goals[MAX_GOALS];
 } PlanState;
@@ -85,6 +96,7 @@ typedef struct {
     double daily_100;       // today's whole pool (save + spend)
     double daily_save;      // planned lock-in today
     double daily_spend;     // plain split allowance, before weekday/bonus/payback
+    double today_save_pct;  // split used today: eased below save_pct before the first payday
     double weekday_weight;  // 0.82 Mon-Thu, 1.24 Fri-Sun
     double bonus;           // no-spend-day bonus added today
     double plan_cap;        // weighted allowance + bonus (what payback is measured against)
@@ -99,6 +111,7 @@ typedef struct {
     int preview_disc_pct;   // tomorrow's split if the day closed now
     double preview_debt;    // payback debt tomorrow if the day closed now
     int preview_amort_days;
+    int preview_late_goals; // goals that would miss their date if the day closed now
     char status[64];
 } DailyMetrics;
 
@@ -267,6 +280,21 @@ double amortized_installment(double plan_cap, double debt, int days_left) {
     double max_inst = plan_cap * (1.0 - AMORT_FLOOR_RATIO);
     if (inst > max_inst) inst = max_inst;
     return inst;
+}
+
+/* Pre-payday ease: the cash a plan starts with is last month's leftovers, so
+ * until the FIRST salary after the plan started, only the saving the deadlines
+ * actually need is locked. Returns the day that window ends (the payday), or 0
+ * when there is no window (no salary, plan started on a payday, or no payday
+ * before the last deadline). From that payday on the normal split applies. */
+long ease_window_end(const PlanState *st, long max_dl) {
+    if (st->monthly_income <= 0.0) return 0;
+    long start = date_to_days(st->current_date) - st->days_passed;
+    int y, m, d;
+    civil_from_days(start, &y, &m, &d);
+    if (d == days_in_month(y, m)) return 0;
+    long payday = days_from_civil(y, m, days_in_month(y, m));
+    return (payday < max_dl) ? payday : 0;
 }
 
 /* ===================================================================
@@ -492,7 +520,8 @@ int load_state(PlanState *st) {
     fclose(fp);
 
     /* Split on '|' (fields are never empty). 0-6 = state, 7-20 = computed,
-     * 21-23 = amortization state (missing in old files), 24+ = computed. */
+     * 21-23 = amortization state (missing in old files), 24-30 = computed,
+     * 31 = today's expense list ("-" when empty), 32 = computed. */
     char *fields[40];
     int nf = 0;
     char *sp = NULL;
@@ -514,6 +543,15 @@ int load_state(PlanState *st) {
     st->base_save_pct = (nf > 21) ? atof(fields[21]) : st->save_pct;
     st->amort_debt = (nf > 22) ? atof(fields[22]) : 0.0;
     st->amort_days_left = (nf > 23) ? atoi(fields[23]) : 0;
+    if (nf > 31 && strcmp(fields[31], "-") != 0) {
+        char *lsp = NULL;
+        char *v = strtok_s(fields[31], ",", &lsp);
+        while (v && st->today_spend_count < MAX_TODAY_SPENDS) {
+            double x = atof(v);
+            if (isfinite(x) && x > 0.0) st->today_spends[st->today_spend_count++] = x;
+            v = strtok_s(NULL, ",", &lsp);
+        }
+    }
 
     if (!is_valid_iso_date(st->current_date)) return 0;
     if (!isfinite(st->save_pct) || st->save_pct < MIN_SAVE_PCT) st->save_pct = MIN_SAVE_PCT;
@@ -535,6 +573,7 @@ int load_state(PlanState *st) {
             char *t_del = strtok_s(NULL, "|", &gsp);
             char *t_pend = strtok_s(NULL, "|", &gsp);
             char *t_stat = strtok_s(NULL, "|\r\n", &gsp);
+            char *t_late = strtok_s(NULL, "|\r\n", &gsp);
 
             if (t_name && t_price && t_dl && t_saved) {
                 sanitize_goal_name(t_name, g->name, sizeof(g->name));
@@ -544,6 +583,7 @@ int load_state(PlanState *st) {
                 g->delayed_days = t_del ? atoi(t_del) : 0;
                 g->pending_delay = t_pend ? atoi(t_pend) : 0;
                 snprintf(g->status, sizeof(g->status), "%s", t_stat ? t_stat : "ACTIVE");
+                g->late_days = t_late ? atoi(t_late) : 0;
                 st->goal_count++;
             }
         }
@@ -585,7 +625,7 @@ double gauss_rand(void) {
  * receives the per-goal result. */
 int simulate_plan(const PlanState *st, long start, double bal, const double *start_saved,
                   const long *deadlines, double save_pct, double debt, int debt_days,
-                  const SpendNoise *noise, int *on_time) {
+                  long ease_end, double ease_pct, const SpendNoise *noise, int *on_time) {
     int n = st->goal_count;
     if (n == 0) return 1;
 
@@ -607,13 +647,15 @@ int simulate_plan(const PlanState *st, long start, double bal, const double *sta
     for (long cur = start; cur < max_dl; cur++) {
         double pool = daily_pool_on(bal, st->monthly_income, cur, max_dl);
         double lockable = (bal < pool) ? ((bal > 0.0) ? bal : 0.0) : pool;
-        double plan_cap = lockable * ((100.0 - save_pct) / 100.0) * weekday_weight(cur);
+        double pct = (cur < ease_end) ? ease_pct : save_pct;
+        double plan_cap = lockable * ((100.0 - pct) / 100.0) * weekday_weight(cur);
         double cap = plan_cap;
         if (debt > 0.005) cap -= amortized_installment(plan_cap, debt, debt_days);
 
         double spend = cap;
         if (noise) {
-            double ratio = noise->ratio_mean + noise->ratio_sd * gauss_rand();
+            double ratio = noise->ratio_mean;
+            if (noise->ratio_sd > 0.0) ratio += noise->ratio_sd * gauss_rand();
             if (ratio < 0.0) ratio = 0.0;
             spend = cap * ratio;
             if (cur == start && spend < noise->first_day_min_spend) spend = noise->first_day_min_spend;
@@ -623,7 +665,7 @@ int simulate_plan(const PlanState *st, long start, double bal, const double *sta
         if (disc) {
             debt += spend - plan_cap;
             if (debt <= 0.005) { debt = 0.0; debt_days = 0; }
-            else if (spend > cap + 0.005) debt_days = AMORT_WINDOW_DAYS;
+            else if (spend > plan_cap + 0.005) debt_days = AMORT_WINDOW_DAYS;
             else debt_days = (debt_days > 1) ? debt_days - 1 : 1;
         }
 
@@ -665,7 +707,34 @@ int simulate_plan(const PlanState *st, long start, double bal, const double *sta
 int can_fund_goals_on_schedule(const PlanState *st, long start, double bal,
                                const double *saved, const long *deadlines, double save_pct) {
     return simulate_plan(st, start, bal, saved, deadlines, save_pct,
-                         st->amort_debt, st->amort_days_left, NULL, NULL);
+                         st->amort_debt, st->amort_days_left, 0, 0.0, NULL, NULL);
+}
+
+/* Smallest split for today's pre-payday window that still keeps every deadline
+ * (normal split after payday) even if the user overspends by 20% every day.
+ * Returns save_pct when there is no window, during a Discipline recovery
+ * (payback running or split raised), or when nothing can be eased.
+ * Requirement and delay searches ignore the ease, so easing only ever
+ * spends slack the plan provably has. */
+double find_eased_save_pct(const PlanState *st, long today, long ease_end) {
+    if (today >= ease_end || st->goal_count == 0) return st->save_pct;
+    if (st->amort_debt > 0.005 || st->save_pct > st->base_save_pct + 0.05) return st->save_pct;
+    SpendNoise stress;
+    stress.ratio_mean = EASE_STRESS_RATIO;
+    stress.ratio_sd = 0.0;
+    stress.first_day_min_spend = st->spent_today;
+    double saved[MAX_GOALS];
+    long dls[MAX_GOALS];
+    for (int i = 0; i < st->goal_count; i++) {
+        saved[i] = st->goals[i].saved;
+        dls[i] = date_to_days(st->goals[i].deadline);
+    }
+    for (int pct = 0; pct < (int)st->save_pct; pct++) {
+        if (simulate_plan(st, today, st->balance, saved, dls, st->save_pct,
+                          st->amort_debt, st->amort_days_left, ease_end, (double)pct, &stress, NULL))
+            return (double)pct;
+    }
+    return st->save_pct;
 }
 
 int find_required_save_pct(const PlanState *st, long start, double bal,
@@ -719,6 +788,54 @@ void shift_unfunded_deadlines(PlanState *st, int delay) {
     }
 }
 
+/* Made for lazy users: a goal that missed its date (deadline reached, still short
+ * of its price) is not left stuck in the past. Its deadline moves to the earliest
+ * date it can still be funded at the current split; the other goals keep theirs.
+ * If no date within LATE_SEARCH_DAYS works (e.g. no salary and not enough cash),
+ * it moves one day ahead so the plan keeps running, and the search repeats
+ * tomorrow. Returns how many goals were moved. */
+int extend_late_goals(PlanState *st, long today) {
+    double saved[MAX_GOALS];
+    long dls[MAX_GOALS];
+    int late[MAX_GOALS] = {0};
+    int moved = 0;
+    collect_goal_arrays(st, saved, dls);
+    for (int i = 0; i < st->goal_count; i++) {
+        if (saved[i] + 0.005 < st->goals[i].price && dls[i] <= today) {
+            late[i] = 1;
+            moved++;
+        }
+    }
+    if (!moved) return 0;
+
+    int found = 1;
+    for (int d = 1; d <= LATE_SEARCH_DAYS; d++) {
+        long try_dls[MAX_GOALS];
+        int on_time[MAX_GOALS];
+        for (int i = 0; i < st->goal_count; i++) try_dls[i] = late[i] ? today + d : dls[i];
+        simulate_plan(st, today, st->balance, saved, try_dls, st->save_pct,
+                      st->amort_debt, st->amort_days_left, 0, 0.0, NULL, on_time);
+        int ok = 1;
+        for (int i = 0; i < st->goal_count; i++) if (late[i] && !on_time[i]) ok = 0;
+        if (ok) { found = d; break; }
+    }
+    for (int i = 0; i < st->goal_count; i++) {
+        if (!late[i]) continue;
+        int shift = (int)(today + found - dls[i]);
+        days_to_date(today + found, st->goals[i].deadline, sizeof(st->goals[i].deadline));
+        st->goals[i].delayed_days += shift;
+        st->goals[i].late_days += shift;
+    }
+    return moved;
+}
+
+/* Today's date in Thailand, whatever timezone the PC is set to. */
+void bangkok_today(char *out, size_t out_size) {
+    time_t now = time(NULL) + TZ_OFFSET_SECONDS;
+    struct tm *t = gmtime(&now);
+    snprintf(out, out_size, "%04d-%02d-%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
+}
+
 /* ===================================================================
  * Streaks + no-spend bonus (derived from history.txt)
  * =================================================================== */
@@ -752,6 +869,7 @@ typedef struct {
     int overspent;
     double saved_today;
     int delay_applied;
+    int late_moved;
 } DayOutcome;
 
 DayOutcome close_day(PlanState *st, const DailyMetrics *m) {
@@ -776,14 +894,16 @@ DayOutcome close_day(PlanState *st, const DailyMetrics *m) {
     st->balance -= (st->spent_today + out.saved_today);
     if (!out.overspent && st->balance < 0.0 && st->balance > -0.005) st->balance = 0.0;
 
-    /* Amortization bookkeeping: debt grows by spending above the allowance and
-     * shrinks by spending below it. A fresh overspend restarts the window. */
+    /* Amortization bookkeeping: debt grows by spending above the normal allowance
+     * (plan_cap) and shrinks by spending below it. Only NEW debt restarts the
+     * 7-day window, so it is spread out too. Going over the reduced payback
+     * allowance but staying under plan_cap still shrinks the debt: no restart. */
     if (is_discipline(st)) {
         st->amort_debt += st->spent_today - m->plan_cap;
         if (st->amort_debt <= 0.005) {
             st->amort_debt = 0.0;
             st->amort_days_left = 0;
-        } else if (out.overspent) {
+        } else if (st->spent_today > m->plan_cap + 0.005) {
             st->amort_days_left = AMORT_WINDOW_DAYS;
         } else {
             st->amort_days_left = (st->amort_days_left > 1) ? st->amort_days_left - 1 : 1;
@@ -799,6 +919,7 @@ DayOutcome close_day(PlanState *st, const DailyMetrics *m) {
     days_to_date(tomorrow, st->current_date, sizeof(st->current_date));
     st->days_passed += 1;
     st->spent_today = 0.0;
+    st->today_spend_count = 0;
 
     if (st->monthly_income > 0.0 && tomorrow < max_dl && is_month_end_days(tomorrow)) {
         st->balance += st->monthly_income;
@@ -833,6 +954,7 @@ DayOutcome close_day(PlanState *st, const DailyMetrics *m) {
             out.delay_applied = d;
         }
     }
+    out.late_moved = extend_late_goals(st, tomorrow);
     return out;
 }
 
@@ -852,7 +974,8 @@ void compute_daily_metrics(const PlanState *st, const StreakInfo *streaks, Daily
     double proj_cash = st->balance + st->monthly_income * (double)m->paydays_left;
 
     m->daily_100 = daily_pool_on(st->balance, st->monthly_income, today, max_dl);
-    m->daily_spend = m->daily_100 * ((100.0 - st->save_pct) / 100.0);
+    m->today_save_pct = find_eased_save_pct(st, today, ease_window_end(st, max_dl));
+    m->daily_spend = m->daily_100 * ((100.0 - m->today_save_pct) / 100.0);
     m->weekday_weight = weekday_weight(today);
 
     double weighted = m->daily_spend * m->weekday_weight;
@@ -901,6 +1024,7 @@ void compute_daily_metrics(const PlanState *st, const StreakInfo *streaks, Daily
         m->preview_disc_pct = (int)ceil(tmp.save_pct);
         m->preview_debt = tmp.amort_debt;
         m->preview_amort_days = tmp.amort_days_left;
+        m->preview_late_goals = o.late_moved;
     }
 
     const char *status = "ON_TRACK";
@@ -990,7 +1114,9 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
         for (int it = 0; it < MC_ITERATIONS; it++) {
             int on_time[MAX_GOALS];
             if (simulate_plan(st, today, st->balance, saved, dls, st->save_pct,
-                              st->amort_debt, st->amort_days_left, &noise, on_time)) {
+                              st->amort_debt, st->amort_days_left,
+                              ease_window_end(st, latest_deadline_days(st, today)), m->today_save_pct,
+                              &noise, on_time)) {
                 success_all++;
             }
             for (int i = 0; i < st->goal_count; i++) success_goal[i] += on_time[i];
@@ -1026,10 +1152,13 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
     fprintf(f, "amort_debt=%.2f\n", st->amort_debt);
     fprintf(f, "amort_days_left=%d\n", st->amort_days_left);
     fprintf(f, "amort_installment=%.2f\n", m->installment);
+    fprintf(f, "today_save_pct=%.1f\n", m->today_save_pct);
     commit_atomic_write(f, tmp_name, "insights.txt");
 }
 
 void save_state(PlanState *st) {
+    /* Catches goals set up, imported or left due today without being funded. */
+    extend_late_goals(st, date_to_days(st->current_date));
     if (st->save_pct < MIN_SAVE_PCT) st->save_pct = MIN_SAVE_PCT;
     if (st->save_pct > 100.0) st->save_pct = 100.0;
     if (st->base_save_pct < MIN_SAVE_PCT) st->base_save_pct = MIN_SAVE_PCT;
@@ -1050,11 +1179,16 @@ void save_state(PlanState *st) {
     double spend_pct = 100.0 - st->save_pct;
     double left_today = m.eff_cap - st->spent_today;
 
+    char spends[MAX_TODAY_SPENDS * 16 + 2] = "-";
+    for (int i = 0, off = 0; i < st->today_spend_count; i++) {
+        off += snprintf(spends + off, sizeof(spends) - off, "%s%.2f", i ? "," : "", st->today_spends[i]);
+    }
+
     char tmp_name[64];
     FILE *fp = begin_atomic_write("plan.txt", tmp_name, sizeof(tmp_name));
     if (fp) {
         fprintf(fp, "%s|%.2f|%.2f|%.1f|%s|%.2f|%d|%.1f|%d|%d|%.2f|%.2f|%.2f|%.2f|%.2f|%d|%d|%d|%.2f|%d|%s"
-                    "|%.1f|%.2f|%d|%.3f|%.2f|%.2f|%.2f|%.2f|%d\n",
+                    "|%.1f|%.2f|%d|%.3f|%.2f|%.2f|%.2f|%.2f|%d|%.1f|%s|%d\n",
                 st->mode, st->balance, st->monthly_income, st->save_pct, st->current_date,
                 st->spent_today, st->days_passed, spend_pct, m.days_left, m.paydays_left,
                 m.daily_100, m.daily_save, m.daily_spend, m.eff_cap, left_today,
@@ -1062,7 +1196,7 @@ void save_state(PlanState *st) {
                 m.days_to_payday, m.status,
                 st->base_save_pct, st->amort_debt, st->amort_days_left,
                 m.weekday_weight, m.plan_cap, m.bonus, m.installment,
-                m.preview_debt, m.preview_amort_days);
+                m.preview_debt, m.preview_amort_days, m.today_save_pct, spends, m.preview_late_goals);
         commit_atomic_write(fp, tmp_name, "plan.txt");
     }
 
@@ -1091,9 +1225,9 @@ void save_state(PlanState *st) {
                 g->pending_delay = m.pending_delay;
                 strcpy(g->status, "QUEUED");
             }
-            fprintf(fg, "%s|%.2f|%s|%.2f|%d|%d|%s\n",
+            fprintf(fg, "%s|%.2f|%s|%.2f|%d|%d|%s|%d\n",
                     g->name, g->price, g->deadline, g->saved,
-                    g->delayed_days, g->pending_delay, g->status);
+                    g->delayed_days, g->pending_delay, g->status, g->late_days);
         }
         commit_atomic_write(fg, tmp_name, "goals.txt");
     }
@@ -1218,14 +1352,12 @@ int main(void) {
 
             if (!isfinite(st.balance) || st.balance < 0.0 || !isfinite(st.monthly_income) || st.monthly_income < 0.0)
                 REJECT("ERR_NEGATIVE_BALANCE");
+            if (st.balance > MAX_AMOUNT || st.monthly_income > MAX_AMOUNT) REJECT("ERR_AMOUNT_TOO_LARGE");
             if (!isfinite(st.save_pct) || st.save_pct < MIN_SAVE_PCT || st.save_pct > 100.0)
                 REJECT("ERR_INVALID_SAVE_PCT");
             st.base_save_pct = st.save_pct;
 
-            time_t now = time(NULL);
-            struct tm *t = localtime(&now);
-            snprintf(st.current_date, sizeof(st.current_date), "%04d-%02d-%02d",
-                     t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
+            bangkok_today(st.current_date, sizeof(st.current_date));
 
             const char *err_code = NULL;
             while (st.goal_count < MAX_GOALS) {
@@ -1237,6 +1369,7 @@ int main(void) {
 
                 double price_val = atof(gprice);
                 if (!isfinite(price_val) || price_val <= 0.0) { err_code = "ERR_INVALID_PRICE"; break; }
+                if (price_val > MAX_AMOUNT) { err_code = "ERR_AMOUNT_TOO_LARGE"; break; }
                 if ((err_code = deadline_error(gdl, st.current_date)) != NULL) break;
 
                 Goal *g = &st.goals[st.goal_count];
@@ -1287,6 +1420,11 @@ int main(void) {
                         err_code = "ERR_NEGATIVE_VALUE";
                         break;
                     }
+                    if (st.balance > MAX_AMOUNT || st.monthly_income > MAX_AMOUNT ||
+                        st.spent_today > MAX_AMOUNT || st.amort_debt > MAX_AMOUNT) {
+                        err_code = "ERR_AMOUNT_TOO_LARGE";
+                        break;
+                    }
                     if (!isfinite(st.save_pct) || st.save_pct < MIN_SAVE_PCT) st.save_pct = MIN_SAVE_PCT;
                     if (st.save_pct > 100.0) st.save_pct = 100.0;
                     if (got < 8 || !isfinite(st.base_save_pct) || st.base_save_pct < MIN_SAVE_PCT)
@@ -1305,6 +1443,10 @@ int main(void) {
                         double s_val = t_saved ? atof(t_saved) : 0.0;
                         if (!isfinite(p_val) || p_val <= 0.0 || !isfinite(s_val) || s_val < 0.0) {
                             err_code = "ERR_INVALID_PRICE";
+                            break;
+                        }
+                        if (p_val > MAX_AMOUNT || s_val > MAX_AMOUNT) {
+                            err_code = "ERR_AMOUNT_TOO_LARGE";
                             break;
                         }
                         if ((err_code = deadline_error(t_dl, st.current_date)) != NULL) break;
@@ -1349,6 +1491,7 @@ int main(void) {
             if (!t_name || !t_price || !t_dl) REJECT("ERR_MALFORMED_GOAL");
             double price = atof(t_price);
             if (!isfinite(price) || price <= 0.0) REJECT("ERR_INVALID_PRICE");
+            if (price > MAX_AMOUNT) REJECT("ERR_AMOUNT_TOO_LARGE");
             const char *dl_err = deadline_error(t_dl, st.current_date);
             if (dl_err) REJECT(dl_err);
 
@@ -1449,7 +1592,43 @@ int main(void) {
             char *endptr = NULL;
             double spend_val = strtod(body, &endptr);
             if (endptr == body || !isfinite(spend_val) || spend_val <= 0.0) REJECT("ERR_INVALID_SPEND");
+            if (spend_val > MAX_AMOUNT || st.spent_today + spend_val > MAX_AMOUNT) REJECT("ERR_AMOUNT_TOO_LARGE");
             st.spent_today += spend_val;
+            if (st.today_spend_count == MAX_TODAY_SPENDS) {   /* full: forget the oldest */
+                memmove(st.today_spends, st.today_spends + 1, (MAX_TODAY_SPENDS - 1) * sizeof(double));
+                st.today_spend_count--;
+            }
+            st.today_spends[st.today_spend_count++] = spend_val;
+            save_state(&st);
+            send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /undospend ", 16) == 0) {
+            /* Takes back today's most recent expense (typo fix). Closed days are final. */
+            PlanState st;
+            if (!load_state(&st)) REJECT("ERR_NO_PLAN");
+            if (st.today_spend_count == 0) REJECT("ERR_NOTHING_TO_UNDO");
+            st.spent_today -= st.today_spends[--st.today_spend_count];
+            if (st.spent_today < 0.005) st.spent_today = 0.0;
+            save_state(&st);
+            send_response(client_socket, "text/plain", "OK");
+        }
+        else if (strncmp(buffer, "POST /setcash ", 14) == 0) {
+            /* Reconcile with the real wallet. The body is ALL the money the user has
+             * right now, goal jars included (what a banking app shows). Jars stay
+             * locked; today's expenses stay logged, so they are added back
+             * (they leave `balance` only when the day closes). */
+            char *body = strstr(buffer, "\r\n\r\n");
+            PlanState st;
+            if (!body || !load_state(&st)) REJECT("ERR_NO_PLAN");
+            body += 4;
+            char *endptr = NULL;
+            double real_total = strtod(body, &endptr);
+            if (endptr == body || !isfinite(real_total) || real_total < 0.0) REJECT("ERR_INVALID_CASH");
+            if (real_total > MAX_AMOUNT) REJECT("ERR_AMOUNT_TOO_LARGE");
+            double locked = 0.0;
+            for (int i = 0; i < st.goal_count; i++) locked += st.goals[i].saved;
+            st.balance = real_total - locked + st.spent_today;
+            if (st.balance > -0.005 && st.balance < 0.005) st.balance = 0.0;
             save_state(&st);
             send_response(client_socket, "text/plain", "OK");
         }
