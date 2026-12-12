@@ -7,3 +7,6 @@ goals.txt
 history.txt
 insights.txt
 *.tmp
+
+# Private notes
+fool.txt
