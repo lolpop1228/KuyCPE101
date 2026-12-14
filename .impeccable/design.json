@@ -1,0 +1,1007 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T19:00:00Z",
+  "title": "Design System: DreamCatcher",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Cool Canvas",
+        "canonical": "#ECF0F5",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252628",
+          "#444547",
+          "#646669",
+          "#87898D",
+          "#ABAEB2",
+          "#D1D5D9",
+          "#EDEEF0"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#4C4C4C",
+          "#808080",
+          "#B2B2B2",
+          "#E0E0E0",
+          "#FFFFFF",
+          "#FFFFFF",
+          "#FFFFFF",
+          "#FFFFFF"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "#F3F6FA",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262628",
+          "#444547",
+          "#656668",
+          "#87898C",
+          "#ACAEB1",
+          "#D2D4D8",
+          "#EDEEF0"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Seam",
+        "canonical": "#E1E7EF",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252729",
+          "#434548",
+          "#63666B",
+          "#85898F",
+          "#AAAEB5",
+          "#CFD5DC",
+          "#ECEFF1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "#303030",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D4D4D4",
+          "#EEEEEE"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#50555C",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#23272B",
+          "#41454C",
+          "#62666D",
+          "#86898F",
+          "#ABAEB2",
+          "#D2D4D7",
+          "#EEEEEF"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink 3",
+        "canonical": "#6A707B",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#24272C",
+          "#41454D",
+          "#616671",
+          "#848993",
+          "#AAAEB6",
+          "#D1D4DA",
+          "#EDEEF0"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Graphite Surface",
+        "canonical": "#303030",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D4D4D4",
+          "#EEEEEE"
+        ]
+      },
+      "night-2": {
+        "role": "neutral",
+        "displayName": "Graphite Raised",
+        "canonical": "#3D3F43",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#25262A",
+          "#434549",
+          "#64666A",
+          "#88898C",
+          "#ADAEB0",
+          "#D3D4D6",
+          "#EEEEEF"
+        ]
+      },
+      "night-3": {
+        "role": "neutral",
+        "displayName": "Graphite Track",
+        "canonical": "#4C4F54",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#24272A",
+          "#42454A",
+          "#63666B",
+          "#87898D",
+          "#ACAEB1",
+          "#D3D4D6",
+          "#EEEEEF"
+        ]
+      },
+      "night-text": {
+        "role": "neutral",
+        "displayName": "Graphite Text",
+        "canonical": "#C4C9D1",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252629",
+          "#434549",
+          "#63666B",
+          "#86898F",
+          "#AAAEB5",
+          "#D0D4DC",
+          "#EDEEF1"
+        ]
+      },
+      "blue": {
+        "role": "primary",
+        "displayName": "Reload Blue",
+        "canonical": "#1269CC",
+        "tonalRamp": [
+          "#050B15",
+          "#002456",
+          "#01428A",
+          "#0F63C2",
+          "#498ADE",
+          "#7FB0F4",
+          "#B3D7FF",
+          "#E6EFFC"
+        ]
+      },
+      "blue-hover": {
+        "role": "primary",
+        "displayName": "Blue Press",
+        "canonical": "#0E5BB3",
+        "tonalRamp": [
+          "#050B16",
+          "#002457",
+          "#01428A",
+          "#2165B9",
+          "#588BCF",
+          "#8AB0E5",
+          "#BDD6FA",
+          "#E9EFF7"
+        ]
+      },
+      "blue-tint": {
+        "role": "primary",
+        "displayName": "Blue Haze",
+        "canonical": "#D9E7F8",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#23272C",
+          "#40464D",
+          "#5F6770",
+          "#818A95",
+          "#A4AFBD",
+          "#C9D6E6",
+          "#EAEFF5"
+        ]
+      },
+      "blue-50": {
+        "role": "primary",
+        "displayName": "Blue Mist",
+        "canonical": "#EDF4FC",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252729",
+          "#434548",
+          "#63666B",
+          "#858A8F",
+          "#A9AEB5",
+          "#CFD5DC",
+          "#ECEFF1"
+        ]
+      },
+      "hero-blue-2": {
+        "role": "primary",
+        "displayName": "Hero Raised",
+        "canonical": "#0F5DB8",
+        "tonalRamp": [
+          "#050B15",
+          "#002456",
+          "#02428A",
+          "#1E64BC",
+          "#568AD2",
+          "#88B0E7",
+          "#BCD6FB",
+          "#E9EFF7"
+        ]
+      },
+      "hero-blue-3": {
+        "role": "primary",
+        "displayName": "Hero Track",
+        "canonical": "#0A4D9B",
+        "tonalRamp": [
+          "#040B17",
+          "#002359",
+          "#03428A",
+          "#3266AC",
+          "#618BC5",
+          "#90B0DD",
+          "#C0D6F5",
+          "#EAEFF6"
+        ]
+      },
+      "hero-blue-text": {
+        "role": "primary",
+        "displayName": "Hero Text",
+        "canonical": "#E8F0FB",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#22272D",
+          "#3E464F",
+          "#5D6773",
+          "#7E8B99",
+          "#A1B0C1",
+          "#C5D6EA",
+          "#E9EFF6"
+        ]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Soft Cyan",
+        "canonical": "#5CCDDA",
+        "tonalRamp": [
+          "#060D0D",
+          "#012D31",
+          "#134E54",
+          "#28727A",
+          "#3E98A2",
+          "#55C0CC",
+          "#84E6F2",
+          "#D8F5F8"
+        ]
+      },
+      "accent-deep": {
+        "role": "secondary",
+        "displayName": "Deep Cyan",
+        "canonical": "#2AA3B3",
+        "tonalRamp": [
+          "#060D0E",
+          "#002D34",
+          "#004F58",
+          "#11737F",
+          "#259AA9",
+          "#60BECC",
+          "#98E3EE",
+          "#DEF3F6"
+        ]
+      },
+      "accent-tint": {
+        "role": "secondary",
+        "displayName": "Cyan Haze",
+        "canonical": "#D3F1F4",
+        "tonalRamp": [
+          "#0A0C0C",
+          "#1F2829",
+          "#3B4849",
+          "#5A6A6B",
+          "#7A8D8F",
+          "#9CB3B5",
+          "#BFDADD",
+          "#E7F1F2"
+        ]
+      },
+      "steel": {
+        "role": "secondary",
+        "displayName": "Steel Blue",
+        "canonical": "#6D9AC7",
+        "tonalRamp": [
+          "#080C0F",
+          "#16283A",
+          "#2E4761",
+          "#48698B",
+          "#638DB7",
+          "#89B2DC",
+          "#B5D8FC",
+          "#E5F0FB"
+        ]
+      },
+      "steel-pale": {
+        "role": "secondary",
+        "displayName": "Pale Steel",
+        "canonical": "#A9BCD0",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#21272E",
+          "#3D4650",
+          "#5C6874",
+          "#7C8B9B",
+          "#9EB0C3",
+          "#C5D6E9",
+          "#E9EFF5"
+        ]
+      },
+      "good": {
+        "role": "primary",
+        "displayName": "Good Blue",
+        "canonical": "#1269CC",
+        "tonalRamp": [
+          "#050B15",
+          "#002456",
+          "#01428A",
+          "#0F63C2",
+          "#498ADE",
+          "#7FB0F4",
+          "#B3D7FF",
+          "#E6EFFC"
+        ]
+      },
+      "over": {
+        "role": "tertiary",
+        "displayName": "Coral",
+        "canonical": "#FF7A59",
+        "tonalRamp": [
+          "#5C1A06",
+          "#8A2A0A",
+          "#C2410C",
+          "#E8603F",
+          "#FF7A59",
+          "#FFB39F",
+          "#FFD9CC",
+          "#FFF1EB"
+        ]
+      },
+      "over-ink": {
+        "role": "tertiary",
+        "displayName": "Burnt Coral",
+        "canonical": "#C2410C",
+        "tonalRamp": [
+          "#5C1A06",
+          "#8A2A0A",
+          "#C2410C",
+          "#E8603F",
+          "#FF7A59",
+          "#FFB39F",
+          "#FFD9CC",
+          "#FFF1EB"
+        ]
+      },
+      "over-tint": {
+        "role": "tertiary",
+        "displayName": "Coral Blush",
+        "canonical": "#FFD9CC",
+        "tonalRamp": [
+          "#5C1A06",
+          "#8A2A0A",
+          "#C2410C",
+          "#E8603F",
+          "#FF7A59",
+          "#FFB39F",
+          "#FFD9CC",
+          "#FFF1EB"
+        ]
+      },
+      "over-50": {
+        "role": "tertiary",
+        "displayName": "Coral Mist",
+        "canonical": "#FFF1EB",
+        "tonalRamp": [
+          "#5C1A06",
+          "#8A2A0A",
+          "#C2410C",
+          "#E8603F",
+          "#FF7A59",
+          "#FFB39F",
+          "#FFD9CC",
+          "#FFF1EB"
+        ]
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "Signal Red",
+        "canonical": "#E5484D",
+        "tonalRamp": [
+          "#451617",
+          "#722426",
+          "#A03236",
+          "#CA3F44",
+          "#EE888B",
+          "#F5B6B8",
+          "#FADADB",
+          "#FDF0F1"
+        ]
+      },
+      "red-ink": {
+        "role": "tertiary",
+        "displayName": "Deep Red",
+        "canonical": "#C9262C",
+        "tonalRamp": [
+          "#3C0B0D",
+          "#641316",
+          "#8D1B1F",
+          "#B12127",
+          "#DC7276",
+          "#E9A8AB",
+          "#F4D4D5",
+          "#FBEEEE"
+        ]
+      },
+      "goal-violet": {
+        "role": "tertiary",
+        "displayName": "Goal Violet",
+        "canonical": "#8B7CF6",
+        "tonalRamp": [
+          "#2A254A",
+          "#463E7B",
+          "#6157AC",
+          "#7A6DD8",
+          "#B4AAF9",
+          "#D1CBFB",
+          "#E8E5FD",
+          "#F6F5FE"
+        ]
+      },
+      "goal-violet-tint": {
+        "role": "tertiary",
+        "displayName": "Goal Violet Tint",
+        "canonical": "#ECE9FF",
+        "tonalRamp": [
+          "#47464C",
+          "#767480",
+          "#A5A3B2",
+          "#D0CDE0",
+          "#F3F1FF",
+          "#F7F6FF",
+          "#FBFBFF",
+          "#FDFDFF"
+        ]
+      },
+      "goal-violet-ink": {
+        "role": "tertiary",
+        "displayName": "Goal Violet Ink",
+        "canonical": "#5B4BD6",
+        "tonalRamp": [
+          "#1B1640",
+          "#2E266B",
+          "#403496",
+          "#5042BC",
+          "#948AE4",
+          "#BDB7EF",
+          "#DEDBF7",
+          "#F2F1FC"
+        ]
+      },
+      "goal-tangerine": {
+        "role": "tertiary",
+        "displayName": "Goal Tangerine",
+        "canonical": "#FF9F43",
+        "tonalRamp": [
+          "#4C3014",
+          "#805022",
+          "#B26F2F",
+          "#E08C3B",
+          "#FFC185",
+          "#FFD9B4",
+          "#FFECD9",
+          "#FFF7F0"
+        ]
+      },
+      "goal-tangerine-tint": {
+        "role": "tertiary",
+        "displayName": "Goal Tangerine Tint",
+        "canonical": "#FFEBD6",
+        "tonalRamp": [
+          "#4C4640",
+          "#80766B",
+          "#B2A496",
+          "#E0CFBC",
+          "#FFF2E4",
+          "#FFF7EF",
+          "#FFFBF7",
+          "#FFFDFC"
+        ]
+      },
+      "goal-tangerine-ink": {
+        "role": "tertiary",
+        "displayName": "Goal Tangerine Ink",
+        "canonical": "#B45309",
+        "tonalRamp": [
+          "#361903",
+          "#5A2A04",
+          "#7E3A06",
+          "#9E4908",
+          "#CE8F5F",
+          "#E1BA9D",
+          "#F0DDCE",
+          "#F9F1EB"
+        ]
+      },
+      "goal-leaf": {
+        "role": "tertiary",
+        "displayName": "Goal Leaf",
+        "canonical": "#4FB26B",
+        "tonalRamp": [
+          "#060D08",
+          "#052F14",
+          "#19522B",
+          "#2E7744",
+          "#449F5E",
+          "#6CC582",
+          "#9FE9AF",
+          "#E0F5E3"
+        ]
+      },
+      "goal-leaf-tint": {
+        "role": "tertiary",
+        "displayName": "Goal Leaf Tint",
+        "canonical": "#DCF2E1",
+        "tonalRamp": [
+          "#0A0C0A",
+          "#222823",
+          "#3F4841",
+          "#5E6A61",
+          "#7F8D82",
+          "#A2B3A6",
+          "#C6DACB",
+          "#E9F1EB"
+        ]
+      },
+      "goal-leaf-ink": {
+        "role": "tertiary",
+        "displayName": "Goal Leaf Ink",
+        "canonical": "#2F7A45",
+        "tonalRamp": [
+          "#070D08",
+          "#062F14",
+          "#19522B",
+          "#2E7743",
+          "#5F996C",
+          "#8FBB97",
+          "#BFDEC4",
+          "#E9F1EA"
+        ]
+      },
+      "goal-pink": {
+        "role": "tertiary",
+        "displayName": "Goal Pink",
+        "canonical": "#F472B6",
+        "tonalRamp": [
+          "#492237",
+          "#7A395B",
+          "#AB507F",
+          "#D764A0",
+          "#F8A3D0",
+          "#FBC7E2",
+          "#FDE3F0",
+          "#FEF4F9"
+        ]
+      },
+      "goal-pink-tint": {
+        "role": "tertiary",
+        "displayName": "Goal Pink Tint",
+        "canonical": "#FDE4F1",
+        "tonalRamp": [
+          "#4C4448",
+          "#7E7278",
+          "#B1A0A9",
+          "#DFC9D4",
+          "#FEEDF6",
+          "#FEF4F9",
+          "#FFFAFC",
+          "#FFFDFE"
+        ]
+      },
+      "goal-pink-ink": {
+        "role": "tertiary",
+        "displayName": "Goal Pink Ink",
+        "canonical": "#BE185D",
+        "tonalRamp": [
+          "#39071C",
+          "#5F0C2E",
+          "#851141",
+          "#A71552",
+          "#D56996",
+          "#E5A3BE",
+          "#F2D1DF",
+          "#FAEDF2"
+        ]
+      },
+      "goal-cocoa": {
+        "role": "tertiary",
+        "displayName": "Goal Cocoa",
+        "canonical": "#B5835A",
+        "tonalRamp": [
+          "#0E0A07",
+          "#352110",
+          "#5B3E26",
+          "#835D3D",
+          "#AE7D56",
+          "#D1A480",
+          "#F2CCAE",
+          "#F8ECE3"
+        ]
+      },
+      "goal-cocoa-tint": {
+        "role": "tertiary",
+        "displayName": "Goal Cocoa Tint",
+        "canonical": "#F2E6DB",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#292622",
+          "#494440",
+          "#6B655F",
+          "#8F8880",
+          "#B6ACA3",
+          "#DDD2C8",
+          "#F2EEEA"
+        ]
+      },
+      "goal-cocoa-ink": {
+        "role": "tertiary",
+        "displayName": "Goal Cocoa Ink",
+        "canonical": "#8A5A33",
+        "tonalRamp": [
+          "#0F0A07",
+          "#38200B",
+          "#5F3B1E",
+          "#895A33",
+          "#A87F60",
+          "#C7A78F",
+          "#E6CFBF",
+          "#F3EDE9"
+        ]
+      },
+      "goal-sun": {
+        "role": "tertiary",
+        "displayName": "Goal Sun",
+        "canonical": "#FACC15",
+        "tonalRamp": [
+          "#4B3D06",
+          "#7D660A",
+          "#AF8F0F",
+          "#DCB412",
+          "#FCDE67",
+          "#FDEBA1",
+          "#FEF5D0",
+          "#FFFBEC"
+        ]
+      },
+      "goal-sun-tint": {
+        "role": "tertiary",
+        "displayName": "Goal Sun Tint",
+        "canonical": "#FEF5C7",
+        "tonalRamp": [
+          "#4C4A3C",
+          "#7F7A64",
+          "#B2AC8B",
+          "#E0D8AF",
+          "#FEF8DB",
+          "#FFFBE9",
+          "#FFFDF4",
+          "#FFFEFB"
+        ]
+      },
+      "goal-sun-ink": {
+        "role": "tertiary",
+        "displayName": "Goal Sun Ink",
+        "canonical": "#A16207",
+        "tonalRamp": [
+          "#301D02",
+          "#503104",
+          "#714505",
+          "#8E5606",
+          "#C2995E",
+          "#D9C09C",
+          "#ECE0CD",
+          "#F7F2EB"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The hero amount only: \"Left today\" or \"Over by\"."
+      },
+      "figure-xl": {
+        "displayName": "Figure XL",
+        "purpose": "The futures count on the graphite futures card, in soft cyan."
+      },
+      "figure-lg": {
+        "displayName": "Figure LG",
+        "purpose": "Per-goal on-time percentage, in the goal ink."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title in the top bar."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Fact tiles, scale values, money-bar keys, goal facts."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Panel and card titles, led by an icon tile."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Keys, sub-lines, axis and legend text in ink-3. Never uppercase."
+      },
+      "chart": {
+        "displayName": "Chart",
+        "purpose": "Chart.js default font; canvas labels go to 800 via canvasLabel."
+      }
+    },
+    "shadows": [
+      {
+        "name": "rest",
+        "value": "0 1px 2px rgba(48, 48, 48, .04)",
+        "purpose": "Every panel and card at rest."
+      },
+      {
+        "name": "lift",
+        "value": "0 2px 4px rgba(48, 48, 48, .06), 0 14px 30px rgba(48, 48, 48, .10)",
+        "purpose": "Hovered goal cards; the active goal card under its goal-hue ring."
+      },
+      {
+        "name": "modal",
+        "value": "0 24px 60px rgba(48, 48, 48, .28)",
+        "purpose": "End-day confirm dialog over a 45% graphite backdrop."
+      },
+      {
+        "name": "goal-streak",
+        "value": "inset 0 -4px 0 var(--g)",
+        "purpose": "Goal hue as a bottom streak inside emoji tiles (3px small, 5-7px picture tiles)."
+      },
+      {
+        "name": "tick-halo-dark",
+        "value": "0 0 0 2px var(--night)",
+        "purpose": "Separates the white recommended tick from the cyan fill on dark meters; the halo takes the hero colour (blue within, #303030 over)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "All state transitions (--ease)."
+      },
+      {
+        "name": "state",
+        "value": ".2s",
+        "purpose": "Hover and colour changes."
+      },
+      {
+        "name": "fill",
+        "value": ".7s",
+        "purpose": "Meter fills, ticks and bars growing to their value."
+      },
+      {
+        "name": "view-rise",
+        "value": "rise .5s: opacity .4 to 1, translateY 8px to 0",
+        "purpose": "Tab view entrance."
+      },
+      {
+        "name": "chart",
+        "value": "650ms easeOutQuart, x never animates",
+        "purpose": "Chart.js defaults; charts grow upward only."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation and transition none",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow-desktop",
+        "value": "1280px"
+      },
+      {
+        "name": "stack",
+        "value": "1180px"
+      },
+      {
+        "name": "rail",
+        "value": "760px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Reload Blue pill with white text for the main action of a panel.",
+      "html": "<button class=\"ds-btn\">Save 62%</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; gap:8px; padding:11px 20px; border:0; border-radius:999px; background:#1269CC; color:#fff; font:800 15px 'Figtree', system-ui, sans-serif; cursor:pointer; transition:background .2s cubic-bezier(.16,1,.3,1), transform .15s cubic-bezier(.16,1,.3,1); } .ds-btn:hover { background:#0E5BB3; } .ds-btn:active { transform:scale(.97); } .ds-btn:focus-visible { outline:2.5px solid #303030; outline-offset:2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary action in a well.",
+      "html": "<button class=\"ds-btn-ghost\">Check</button>",
+      "css": ".ds-btn-ghost { padding:11px 20px; border:0; border-radius:999px; background:#F3F6FA; color:#303030; box-shadow:inset 0 0 0 1.5px #E1E7EF; font:800 15px 'Figtree', system-ui, sans-serif; cursor:pointer; transition:background .2s; } .ds-btn-ghost:hover { background:#E1E7EF; } .ds-btn-ghost:focus-visible { outline:2.5px solid #303030; outline-offset:2px; }"
+    },
+    {
+      "name": "End Day Slab",
+      "kind": "button",
+      "refersTo": "button-end-day",
+      "description": "Full-width graphite slab that closes the day, cyan moon icon, blue on hover; coral when warning.",
+      "html": "<button class=\"ds-day\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z\"/></svg>End day</button>",
+      "css": ".ds-day { display:flex; width:100%; align-items:center; justify-content:center; gap:10px; padding:18px; border:0; border-radius:22px; background:#303030; color:#fff; font:800 16px 'Figtree', system-ui, sans-serif; cursor:pointer; transition:background .2s; } .ds-day svg { color:#5CCDDA; } .ds-day:hover { background:#1269CC; } .ds-day:focus-visible { outline:2.5px solid #303030; outline-offset:2px; }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "White field, ink border and Blue Haze halo on focus.",
+      "html": "<input class=\"ds-input\" type=\"number\" placeholder=\"Price\">",
+      "css": ".ds-input { width:100%; padding:11px 14px; border:1.5px solid #E1E7EF; border-radius:14px; background:#fff; color:#303030; font:400 15px 'Figtree', system-ui, sans-serif; font-variant-numeric:tabular-nums; outline:none; transition:border-color .2s, box-shadow .2s; } .ds-input:focus { border-color:#303030; box-shadow:0 0 0 4px #D9E7F8; } .ds-input::placeholder { color:#8B929D; }"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Graphite sidebar items; soft cyan marks the active tab.",
+      "html": "<nav class=\"ds-nav\"><button class=\"ds-nav-item on\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 21V4\"/><path d=\"M5 4h11l-2 4 2 4H5\"/></svg>Today</button><button class=\"ds-nav-item\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 21V4\"/><path d=\"M5 4h11l-2 4 2 4H5\"/></svg>Goals</button><button class=\"ds-nav-item\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 21V4\"/><path d=\"M5 4h11l-2 4 2 4H5\"/></svg>Forecast</button></nav>",
+      "css": ".ds-nav { display:flex; flex-direction:column; gap:4px; width:208px; padding:14px; background:#303030; border-radius:26px; } .ds-nav-item { display:flex; align-items:center; gap:12px; padding:11px 14px; border:0; border-radius:14px; background:none; color:#C4C9D1; font:600 15px 'Figtree', system-ui, sans-serif; text-align:left; cursor:pointer; transition:background .2s, color .2s; } .ds-nav-item:hover { background:#3D3F43; color:#fff; } .ds-nav-item.on { background:#5CCDDA; color:#303030; font-weight:700; } .ds-nav-item:focus-visible { outline:2.5px solid #5CCDDA; outline-offset:2px; }"
+    },
+    {
+      "name": "Quick-add Chip",
+      "kind": "chip",
+      "refersTo": "quick-chip",
+      "description": "Well pill that adds a preset spend; an action, not a tag.",
+      "html": "<button class=\"ds-chip\">100</button>",
+      "css": ".ds-chip { width:96px; padding:9px 0; border:0; border-radius:999px; background:#F3F6FA; color:#303030; font:800 15px 'Figtree', system-ui, sans-serif; cursor:pointer; transition:background .2s; } .ds-chip::before { content:'+\\0E3F'; font-weight:600; color:#6A707B; } .ds-chip:hover { background:#D9E7F8; } .ds-chip:focus-visible { outline:2.5px solid #303030; outline-offset:2px; }"
+    },
+    {
+      "name": "Panel with Icon Tile",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Borderless white card; a Blue Haze tile leads the title.",
+      "html": "<article class=\"ds-panel\"><header><h2><span class=\"ds-tile\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 21V4\"/><path d=\"M5 4h11l-2 4 2 4H5\"/></svg></span>Today’s money</h2><span class=\"ds-fig\">฿459</span></header><p>฿140 spent of ฿151</p></article>",
+      "css": ".ds-panel { width:360px; padding:22px 24px; border-radius:22px; background:#fff; box-shadow:0 1px 2px rgba(48,48,48,.04); color:#303030; font:400 15px/1.45 'Figtree', system-ui, sans-serif; } .ds-panel header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; } .ds-panel h2 { display:flex; align-items:center; gap:12px; margin:0; font-size:18px; font-weight:800; letter-spacing:-.02em; } .ds-tile { display:inline-grid; place-items:center; width:34px; height:34px; border-radius:11px; background:#D9E7F8; color:#1269CC; } .ds-fig { font-weight:800; font-variant-numeric:tabular-nums; } .ds-panel p { margin:0; color:#6A707B; font-weight:600; font-size:13px; }"
+    },
+    {
+      "name": "Hero Number with Fill + Tick Meter",
+      "kind": "custom",
+      "refersTo": "hero",
+      "description": "The one number, shown in its over state: the hero drops from blue to graphite so the coral figure stays legible; cyan fill, white tick, coral stripes past it.",
+      "html": "<section class=\"ds-hero\"><div><span class=\"ds-hl\">Over by</span><span class=\"ds-amt\">฿24.00</span></div><div class=\"ds-track\"><i class=\"ds-fill\"></i><i class=\"ds-over\"></i><i class=\"ds-tick\"></i></div></section>",
+      "css": ".ds-hero { display:grid; grid-template-columns:1fr 1.4fr; gap:36px; align-items:center; padding:30px 34px; border-radius:28px; background:#303030; color:#fff; font-family:'Figtree', system-ui, sans-serif; } .ds-hl { display:block; font-weight:700; font-size:18px; color:#FF7A59; } .ds-amt { display:block; font-size:64px; font-weight:800; letter-spacing:-.04em; line-height:1; color:#FF7A59; font-variant-numeric:tabular-nums; } .ds-track { position:relative; height:24px; border-radius:12px; background:#4C4F54; } .ds-fill { position:absolute; inset:0 auto 0 0; width:70%; border-radius:12px; background:#5CCDDA; } .ds-over { position:absolute; top:0; bottom:0; left:70%; width:14%; border-radius:0 12px 12px 0; background:repeating-linear-gradient(135deg,#FF7A59 0 6px,#C75A3E 6px 12px); } .ds-tick { position:absolute; top:-7px; bottom:-7px; left:70%; width:4px; margin-left:-2px; border-radius:2px; background:#fff; box-shadow:0 0 0 2px #303030; }"
+    },
+    {
+      "name": "Goal Product Card",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Emoji picture tile in the goal tint with a hue streak; ink rank; hue progress.",
+      "html": "<article class=\"ds-goal\" style=\"--g:#FF9F43;--gt:#FFEBD6;--gi:#B45309\"><div class=\"ds-pic\"><b>#1</b><span>🎧</span></div><div class=\"ds-gb\"><strong>Sony WH-1000XM5</strong><span><b>฿6,100</b> / ฿8,900</span><div class=\"ds-bar\"><i style=\"width:68%\"></i></div><small><em>100%</em> on time</small></div></article>",
+      "css": ".ds-goal { display:grid; grid-template-columns:104px 1fr; gap:16px; width:340px; padding:10px; border-radius:22px; background:#fff; box-shadow:0 1px 2px rgba(48,48,48,.04); color:#303030; font:600 13.5px 'Figtree', system-ui, sans-serif; transition:transform .25s, box-shadow .25s; } .ds-goal:hover { transform:translateY(-2px); box-shadow:0 2px 4px rgba(48,48,48,.06), 0 14px 30px rgba(48,48,48,.10); } .ds-pic { position:relative; display:grid; place-items:center; min-height:104px; border-radius:16px; background:var(--gt); box-shadow:inset 0 -5px 0 var(--g); font-size:46px; } .ds-pic b { position:absolute; top:8px; left:10px; font-size:13px; font-weight:800; color:var(--gi); } .ds-gb { display:flex; flex-direction:column; gap:6px; padding:6px 8px 6px 0; } .ds-gb strong { font-size:15.5px; font-weight:800; } .ds-gb span { color:#6A707B; } .ds-gb span b { color:#303030; font-size:16px; font-weight:800; } .ds-bar { position:relative; height:8px; border-radius:4px; background:#F3F6FA; overflow:hidden; } .ds-bar i { position:absolute; inset:0 auto 0 0; background:var(--g); border-radius:4px; } .ds-gb small { color:#6A707B; } .ds-gb em { font-style:normal; font-size:17px; font-weight:800; color:#1269CC; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Goals' Own Colours",
+    "overview": "DreamCatcher is a cool grey-blue desk with a graphite frame, in a palette taken from Persona 3 Reload. A graphite (#303030) sidebar frames the app. A deep Reload Blue hero card holds the one number that matters (\"Left today\"), and drops to graphite when the day goes over (\"Over by\"), so the coral figure stays legible. Everything else sits on borderless white cards over a cool canvas. Blue is the voice of action and of \"you're fine\": the within hero, the primary button, good text, the forecast bands. A soft cyan is the highlight that says \"you are here / within\": the active tab, the hero meter fill, today, the futures \"all on time\" dots. Steel blue carries ordinary \"within\" marks on light charts. Coral speaks only when money went over. Red is held back for a statistical spike or a hard requirement.\n\nThe protagonists are the student's goals. Each goal owns one hue from a reserved set of six, plus an emoji, and both travel with it: product card, timeline marker, per-goal 100-dot card, race line, savings-fan zone, hero fact segment, calendar marker. Nothing else in the interface may borrow a goal hue, and no goal hue sits near the system's own blue or cyan, so a colour on screen always names a thing the student wants.\n\nEvery money figure is drawn, not described: an actual fill against a recommended tick, and overspend as coral diagonal stripes past the tick. Labels are short, figures are heavy (Figtree 800, tabular), and helper sentences are absent. Density is generous: 22px gutters, cards that breathe, one section per tab.",
+    "keyCharacteristics": [
+      "Graphite (#303030) sidebar and futures card on a cool canvas (#ECF0F5); white borderless cards.",
+      "A Reload Blue (#1269CC) hero while within, turning graphite when over.",
+      "Blue for action and good; soft cyan (#5CCDDA) for the highlight; steel blue (#6D9AC7) for within on light; coral (#FF7A59) for over; red (#E5484D) rare.",
+      "Six reserved goal hues, each with tint and ink, that follow a goal into every surface and chart.",
+      "The fill + tick grammar on every meter, bar and chart.",
+      "Figtree, self-hosted, 800-weight tabular figures.",
+      "Pastel icon tiles lead panel titles; drawn 1.75px stroke icons.",
+      "Chart.js, vendored, with a shared palette `C` and a shared marks plugin `dcMarks`."
+    ],
+    "rules": [
+      {
+        "name": "The Fill and Tick Rule",
+        "body": "Every money figure is an actual fill against a recommended tick: ink tick on light, white tick with a halo in the surface colour on dark. Whatever passes the tick is coral stripes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Blue Acts Rule",
+        "body": "Reload Blue is the action and the good news: primary buttons, the within hero, good text, forecast bands. It is the only blue used for text on light; cyan and steel never are.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cyan Marks Rule",
+        "body": "Soft cyan marks where you are and what is within on dark: active tab, hero meter fill, today, the futures on-time dots. It sits on graphite or blue, or as a small outlined mark on light; it is never text or a broad fill on a light surface. Keep it softened (#5CCDDA), never the neon #51EEFC.",
+        "section": "colors"
+      },
+      {
+        "name": "The Steel Within Rule",
+        "body": "On light charts and meters, \"within\" is steel blue, so cyan and coral stay rare and meaningful.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dark When Over Rule",
+        "body": "The hero is blue while within and graphite when over, because coral on blue is illegible (about 2:1) and coral on graphite reads (about 5:1). The swap is done by re-mapping `--night`, `--night-2`, `--night-3` and `--night-text` on `.hero` and `.hero.over`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Goal Owns Its Colour Rule",
+        "body": "The six goal hues are reserved for goals. A goal's hue and emoji are stored in localStorage (`dreamcatcher.goalLooks`) keyed by goal name, a new goal takes the first unused hue, and that pair follows the goal into every surface and chart. No status, category or decoration may use a goal hue, and no goal hue may sit near the system blue or cyan.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Is Rare Rule",
+        "body": "Red means an unusual spike or a hard requirement. Ordinary overspend is coral; red never stands in for it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stripes Mean Over Rule",
+        "body": "Diagonal stripes (135deg repeating gradient, coral) mean overspend and nothing else: the over part of the hero meter, the eaten part of the money bar, a goal date pushed by overspend on the timeline, the payback cut on the strip.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figure Rule",
+        "body": "Every figure is weight 800 with tabular numerals (`strong`, `.num`, `.hero-amount`, inputs) so columns of baht line up and counts do not jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Never Negative Rule",
+        "body": "The hero and the payback strip never show a negative money figure. Over the allowance the hero reads \"Over by ฿X\" in coral; the payback strip shows what is kept and \"฿X back\".",
+        "section": "typography"
+      },
+      {
+        "name": "The Tonal Depth Rule",
+        "body": "Hierarchy comes from graphite or blue versus white versus well, not from borders or stacked shadows. Inputs and outlined states use a 1.5px inset ring, never a drop shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** draw every money figure as a fill against a tick; overspend is coral stripes past the tick.",
+      "**Do** use Reload Blue (#1269CC) for primary actions, the within hero and good text.",
+      "**Do** keep soft cyan (#5CCDDA) for active, today and within-on-dark, on graphite or blue surfaces.",
+      "**Do** switch the hero to graphite (#303030) when over, so the coral figure stays legible.",
+      "**Do** give every goal its stored hue and emoji in every surface and chart, with the goal's ink for its text.",
+      "**Do** read over as \"Over by ฿X\" in coral in the hero, and \"฿X back\" on the payback strip.",
+      "**Do** lead panel titles with a pastel icon tile.",
+      "**Do** label on canvas with `canvasLabel`: plain bold text with a white halo.",
+      "**Do** set every figure in Figtree 800 with tabular numerals.",
+      "**Do** use steel blue (#6D9AC7) for within on light charts and meters."
+    ],
+    "donts": [
+      "**Don't** show a negative money figure in the hero or the payback strip.",
+      "**Don't** use stripes for anything but overspend.",
+      "**Don't** use pill tags or badges for status; label with plain bold text (on canvas, with the white halo). Pill shapes are for buttons, the switch and bars.",
+      "**Don't** use red for ordinary overspend; red is for spikes and hard requirements.",
+      "**Don't** let any non-goal element borrow a goal hue, or add a goal hue near the system blue or cyan.",
+      "**Don't** use cyan or steel as text on a light surface, or bring back the neon #51EEFC.",
+      "**Don't** add borders to cards or stack shadows for hierarchy.",
+      "**Don't** add grey helper sentences or uppercase tracked labels."
+    ]
+  }
+}

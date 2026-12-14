@@ -2,404 +2,367 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DreamCatcher</title>
-  <meta name="theme-color" content="#FA4616" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="DreamCatcher" />
+  <meta name="theme-color" content="#303030" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/icon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="preload" href="/vendor/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body data-view="today">
-  <!-- HERO: the one number that matters, always on top -->
-  <header class="hero" id="hero">
-    <div class="hero-inner">
-      <div class="hero-top">
-        <div class="brand"><img src="/icon.svg" alt="" class="brand-icon" /><span>DreamCatcher</span></div>
-        <button type="button" class="mode-chip" id="modeChip" onclick="go('more')" style="display:none;"></button>
-      </div>
-      <div class="hero-plan" id="heroPlan" style="display:none;">
-        <div class="hero-label" id="heroLabel">Left to spend today</div>
-        <div class="hero-amount" id="heroAmount">฿0</div>
-        <div class="hero-bar"><div class="hero-bar-fill" id="heroBarFill"></div></div>
-        <div class="hero-sub" id="heroSub"></div>
-        <div class="hero-chips" id="heroChips"></div>
-      </div>
-      <div class="hero-welcome" id="heroWelcome">
-        <div class="hero-amount small">Save for what you want.</div>
-        <div class="hero-sub">Set your cash, salary and up to 3 goals. DreamCatcher tells you what you can spend each day.</div>
-      </div>
-    </div>
-  </header>
+  <!-- Icons: one 24px grid, 1.75 stroke -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-goals" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></symbol>
+      <symbol id="i-forecast" viewBox="0 0 24 24"><path d="M3 19h18"/><path d="M4 16c4-1 6-5 9-7s5-2 7-4"/><path d="M4 16c4 0 7-2 10-3s4-1 6-1" opacity=".45"/></symbol>
+      <symbol id="i-spending" viewBox="0 0 24 24"><path d="M4 20V12M9.5 20V6M15 20v-9M20.5 20V9"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+      <symbol id="i-payday" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4"/><path d="M6 4h10l-2 3.5L16 11H6"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+      <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+      <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5-8 8-5-5z"/><path d="M6.5 12.5L4 20l7.5-2.5"/></symbol>
+      <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12c2.5-4 4.5-4 7 0s4.5 4 7 0 3-3 4-2"/></symbol>
+    </defs>
+  </svg>
 
-  <main class="container">
-    <div class="date-behind-banner" id="dateBehindBanner" style="display:none;"></div>
+  <div class="app">
+    <!-- ===== Sidebar ===== -->
+    <aside class="sidebar">
+      <div class="brand"><img src="/icon.svg" alt="" /><span>DreamCatcher</span></div>
+      <nav class="nav" id="nav" aria-label="Sections">
+        <button type="button" class="nav-item" data-tab="today" onclick="go('today')"><svg><use href="#i-today"/></svg><span>Today</span></button>
+        <button type="button" class="nav-item" data-tab="goals" onclick="go('goals')"><svg><use href="#i-goals"/></svg><span>Goals</span></button>
+        <button type="button" class="nav-item" data-tab="forecast" onclick="go('forecast')"><svg><use href="#i-forecast"/></svg><span>Forecast</span></button>
+        <button type="button" class="nav-item" data-tab="spending" onclick="go('spending')"><svg><use href="#i-spending"/></svg><span>Spending</span></button>
+        <button type="button" class="nav-item" data-tab="calendar" onclick="go('calendar')"><svg><use href="#i-calendar"/></svg><span>Calendar</span></button>
+        <button type="button" class="nav-item" data-tab="settings" onclick="go('settings')"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
+      </nav>
+      <div class="side-foot" id="sideFoot">
+        <span class="side-date" id="sideDate">—</span>
+        <div class="side-month"><i id="sideMonthFill"></i></div>
+        <span class="side-month-text" id="sideMonthText"></span>
+      </div>
+    </aside>
 
-    <div id="dashboard" style="display:none;">
-
-      <!-- ===== TODAY ===== -->
-      <section class="view view-today">
-        <details class="alert-hero" id="alertHero">
-          <summary><span id="alertTitle">Status</span><span class="why">Why?</span></summary>
-          <p id="alertReason"></p>
-        </details>
-        <button type="button" class="btn btn-block btn-fix-split" id="fixSplitBtn" style="display:none;"></button>
-        <div class="ready-hero" id="readyHero">
-          <div class="ready-hero-title" id="readyTitle"></div>
-          <p id="readyReason"></p>
+    <!-- ===== Main ===== -->
+    <div class="main">
+      <header class="topbar" id="topbar">
+        <div class="title-block"><h1 class="page-title" id="pageTitle">Today</h1><span class="page-date" id="pageDate"></span></div>
+        <div class="topbar-right">
+          <div class="mode-switch" id="modeSwitch" role="radiogroup" aria-label="When I overspend">
+            <button type="button" role="radio" data-mode="chill" onclick="switchActiveMode('chill')" title="Overspend moves goal dates back">
+              <svg><use href="#i-wave"/></svg>Chill
+            </button>
+            <button type="button" role="radio" data-mode="discipline" onclick="switchActiveMode('discipline')" title="Overspend is paid back over 7 days; dates stay">
+              <svg><use href="#i-lock"/></svg>Discipline
+            </button>
+          </div>
         </div>
+      </header>
 
-        <div class="card focus-card" id="focusCard" onclick="go('goals')"></div>
+      <div class="date-behind" id="dateBehindBanner" hidden></div>
 
-        <div class="card">
-          <div class="card-head">
-            <h3 class="card-title">Log what you spent</h3>
-            <div class="quick-chips">
-              <button type="button" class="chip" onclick="quickSpend(50)">+฿50</button>
-              <button type="button" class="chip" onclick="quickSpend(100)">+฿100</button>
-              <button type="button" class="chip" onclick="quickSpend(250)">+฿250</button>
+      <!-- HERO: the one number -->
+      <section class="hero" id="hero" hidden>
+        <div class="hero-number">
+          <span class="hero-label" id="heroLabel">Left today</span>
+          <span class="hero-amount" id="heroAmount">฿0</span>
+          <span class="hero-of" id="heroOf"></span>
+        </div>
+        <div class="hero-side">
+          <div class="meter" id="heroMeter" aria-hidden="true">
+            <div class="meter-track">
+              <div class="meter-fill" id="meterFill"></div>
+              <div class="meter-over" id="meterOver"></div>
+              <div class="meter-tick" id="meterTick"></div>
+            </div>
+            <div class="meter-scale">
+              <span>฿0</span>
+              <span class="meter-tick-label" id="meterTickLabel"></span>
             </div>
           </div>
-          <div class="input-row">
-            <input type="number" inputmode="decimal" id="spendInput" min="0.01" placeholder="Amount (฿)" step="0.01"
-                   onkeydown="if (event.key === 'Enter') logSpend()" />
-            <button type="button" class="btn" onclick="logSpend()">Add</button>
-          </div>
-          <div class="today-spends-row" id="todaySpendsRow" style="display:none;">
-            <span id="todaySpendsList"></span>
-            <button type="button" class="chip" id="undoSpendBtn" onclick="undoLastSpend()">↩ Undo last</button>
-          </div>
-        </div>
-
-        <div class="card whatif-panel">
-          <h3 class="card-title">Thinking of buying something?</h3>
-          <p class="card-sub">See what it does to your goals before you pay.</p>
-          <div class="input-row">
-            <input type="number" inputmode="decimal" id="whatifInput" min="0.01" step="0.01" placeholder="Price (฿)"
-                   onkeydown="if (event.key === 'Enter') askBeforeBuy()" />
-            <button type="button" class="btn btn-ghost" onclick="askBeforeBuy()">Check</button>
-          </div>
-          <div class="whatif-result" id="whatifResult" style="display:none;"></div>
-        </div>
-
-        <button type="button" class="btn btn-nextday" id="nextDayBtn" onclick="openNextDayConfirm()">
-          <span>End today → Next day</span>
-        </button>
-      </section>
-
-      <!-- ===== GOALS ===== -->
-      <section class="view view-goals">
-        <div class="card">
-          <div class="section-head">
-            <h2>Your goals</h2>
-            <span class="muted" id="goalCountBadge">0 / 3</span>
-          </div>
-          <p class="section-sub">Savings fill #1 first, then #2, then #3. #1 waits for its date; #2 and #3 can be bought early once it's safe.</p>
-        </div>
-        <div class="goal-queue-list" id="goalQueueList"></div>
-        <div class="card quick-add-goal-box" id="quickAddGoalBox">
-          <h3 class="card-title">Add a goal</h3>
-          <div class="quick-add-row">
-            <input type="text" id="addGoalName" maxlength="80" placeholder="What do you want?" />
-            <input type="number" inputmode="decimal" id="addGoalPrice" min="0.01" placeholder="Price (฿)" step="0.01" />
-            <input type="date" id="addGoalDeadline" aria-label="Buy date" />
-            <button type="button" class="btn" onclick="addNewGoalToQueue()">Add goal</button>
+          <div class="hero-facts">
+            <div class="fact" id="factPayday">
+              <span class="fact-head"><svg><use href="#i-payday"/></svg><span id="factPaydayLabel">Payday</span></span>
+              <strong id="factPaydayVal">—</strong>
+              <div class="fact-track"><i id="factPaydayFill"></i></div>
+            </div>
+            <div class="fact">
+              <span class="fact-head"><svg><use href="#i-check"/></svg>Last 7 days</span>
+              <strong id="factStreakVal">—</strong>
+              <div class="streak-dots" id="streakDots"></div>
+            </div>
+            <div class="fact">
+              <span class="fact-head"><svg><use href="#i-forecast"/></svg>All on time</span>
+              <strong id="factChanceVal">—</strong>
+              <div class="fact-goals" id="factChanceGoals"></div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- ===== INSIGHTS ===== -->
-      <section class="view view-insights">
-        <div class="card" id="mcCard">
-          <div class="card-head">
-            <h3 class="card-title">Will I make it?</h3>
-            <span class="algo-tag">Monte Carlo · 1,000 futures</span>
-          </div>
-          <div class="big-stat"><span id="mcVal">—</span></div>
-          <p class="card-sub" id="mcSub"></p>
-          <div class="seg" id="mcGoalTabs"></div>
-          <div class="chart" id="mcChart"></div>
-          <p class="chart-note" id="mcChartNote"></p>
-        </div>
+      <main class="views" id="dashboard" hidden>
 
-        <div class="card" id="anomalyCard">
-          <div class="card-head">
-            <h3 class="card-title">Your spending</h3>
-            <span class="algo-tag">EMA + z-score</span>
-          </div>
-          <div class="big-stat"><span id="anomalyVal">—</span></div>
-          <p class="card-sub" id="anomalySub"></p>
-          <div class="chart" id="spendChart"></div>
-          <div class="legend" id="spendLegend"></div>
-        </div>
+        <!-- ===== TODAY ===== -->
+        <section class="view" data-view="today">
+          <div class="goal-strip" id="goalStrip"></div>
+          <div class="grid-today">
+            <div class="col">
+              <article class="panel">
+                <header class="panel-head"><h2><span class="tile"><svg><use href="#i-payday"/></svg></span>Today's money</h2><span class="panel-figure" id="poolTotal"></span></header>
+                <div class="pool" id="poolViz"></div>
+              </article>
 
-        <div class="card">
-          <h3 class="card-title">Today's money</h3>
-          <div class="stat-list">
-            <div class="stat-row" id="spendMetricCard"><span class="stat-label" id="spendLabel">Spend / day</span><span class="stat-val" id="dailySpendDisplay">฿0</span><span class="stat-sub" id="spendSub"></span></div>
-            <div class="stat-row" id="spentTodayCard"><span class="stat-label">Spent today</span><span class="stat-val" id="spentTodayDisplay">฿0</span><span class="stat-sub" id="leftTodayDisplay"></span></div>
-            <div class="stat-row"><span class="stat-label" id="saveLabel">Save / day</span><span class="stat-val" id="dailySaveDisplay">฿0</span><span class="stat-sub" id="saveSub"></span></div>
-            <div class="stat-row"><span class="stat-label">Saved in goals</span><span class="stat-val" id="goalSavedDisplay">฿0</span><span class="stat-sub" id="goalSavedSub"></span></div>
-          </div>
-          <div class="pill-row">
-            <span class="status-pill" id="statusBadge"></span>
-            <span class="payday-pill" id="paydayPill" style="display:none;"></span>
-            <span class="cushion-pill" id="cushionPill"></span>
-            <span class="simdate-pill" id="simDatePill"></span>
-          </div>
-          <div class="wallet-meta" id="walletMeta"></div>
-        </div>
+              <article class="panel" id="tonightPanel">
+                <header class="panel-head"><h2><span class="tile n"><svg><use href="#i-moon"/></svg></span><span id="tonightTitle">Tonight</span></h2><span class="panel-figure" id="tonightFigure"></span></header>
+                <div id="tonightBody"></div>
+              </article>
+            </div>
 
-        <div class="two-col">
-          <div class="card mini-card">
-            <h3 class="card-title">Streak</h3>
-            <div class="mini-stat" id="streakVal">—</div>
-            <p class="card-sub" id="streakSub"></p>
-          </div>
-          <div class="card mini-card" id="amortCard">
-            <h3 class="card-title">Overspend payback</h3>
-            <div class="mini-stat" id="amortVal">—</div>
-            <p class="card-sub" id="amortSub"></p>
-          </div>
-        </div>
-        <p class="insights-note" id="insightsNote"></p>
-      </section>
+            <div class="col">
+              <article class="panel log">
+                <header class="panel-head"><h2><span class="tile"><svg><use href="#i-bag"/></svg></span>Log spending</h2></header>
+                <div class="log-input">
+                  <span class="currency">฿</span>
+                  <input type="number" inputmode="decimal" id="spendInput" min="0.01" step="0.01" placeholder="0" aria-label="Amount spent in baht"
+                         onkeydown="if (event.key === 'Enter') logSpend()" />
+                  <button type="button" class="btn" onclick="logSpend()">Add</button>
+                </div>
+                <div class="quick">
+                  <button type="button" class="chip" onclick="quickSpend(50)">50</button>
+                  <button type="button" class="chip" onclick="quickSpend(100)">100</button>
+                  <button type="button" class="chip" onclick="quickSpend(250)">250</button>
+                  <button type="button" class="chip" onclick="quickSpend(500)">500</button>
+                </div>
+                <div class="spends" id="todaySpends"></div>
+              </article>
 
-      <!-- ===== HISTORY ===== -->
-      <section class="view view-history">
-        <div class="card" id="calendarCard" style="display:none;">
-          <div class="cal-header">
-            <button type="button" class="cal-nav-btn" onclick="changeCalMonth(-1)" aria-label="Previous month">‹</button>
-            <span class="cal-month-label" id="calMonthLabel"></span>
-            <button type="button" class="cal-nav-btn" onclick="changeCalMonth(1)" aria-label="Next month">›</button>
-          </div>
-          <div class="cal-legend">
-            <span class="legend-item"><span class="dot ok"></span> Within budget</span>
-            <span class="legend-item"><span class="dot over"></span> Over budget</span>
-            <span class="legend-item"><span class="dot pay"></span> Payday</span>
-            <span class="legend-item"><span class="dot goal"></span> Goal date</span>
-          </div>
-          <div class="cal-weekdays">
-            <div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div>
-          </div>
-          <div class="cal-grid" id="calGrid"></div>
-        </div>
-      </section>
+              <article class="panel">
+                <header class="panel-head"><h2><span class="tile n"><svg><use href="#i-check"/></svg></span>Before you buy</h2></header>
+                <div class="log-input small">
+                  <span class="currency">฿</span>
+                  <input type="number" inputmode="decimal" id="whatifInput" min="0.01" step="0.01" placeholder="Price" aria-label="Price to check"
+                         onkeydown="if (event.key === 'Enter') askBeforeBuy()" />
+                  <button type="button" class="btn ghost" onclick="askBeforeBuy()">Check</button>
+                </div>
+                <div class="whatif" id="whatifResult" hidden></div>
+              </article>
 
-      <!-- ===== MORE ===== -->
-      <section class="view view-more">
-        <div class="card" id="topModeBar" style="display:none;">
-          <h3 class="card-title">When I overspend…</h3>
-          <div class="mode-switch-bar">
-            <button type="button" class="mode-pill-btn" id="pillChill" onclick="switchActiveMode('chill')">
-              <strong>Chill</strong><span>Move my goal dates back</span>
-            </button>
-            <button type="button" class="mode-pill-btn" id="pillDiscipline" onclick="switchActiveMode('discipline')">
-              <strong>Discipline</strong><span>Keep dates, pay it back over 7 days</span>
-            </button>
+              <button type="button" class="btn-day" id="nextDayBtn" onclick="openNextDayConfirm()">
+                <svg><use href="#i-moon"/></svg><span id="nextDayLabel">End day</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== GOALS ===== -->
+        <section class="view" data-view="goals">
+          <header class="section-head"><h2>Your goals</h2><div class="goals-total" id="goalsTotal"></div></header>
+          <div class="goal-grid" id="goalQueueList"></div>
+          <article class="panel" id="quickAddGoalBox">
+            <header class="panel-head"><h2><span class="tile"><svg><use href="#i-goals"/></svg></span>Add a goal</h2></header>
+            <div class="add-goal">
+              <label class="field"><span>Item</span><input type="text" id="addGoalName" maxlength="80" /></label>
+              <label class="field"><span>Price (฿)</span><input type="number" inputmode="decimal" id="addGoalPrice" min="0.01" step="0.01" /></label>
+              <label class="field"><span>Buy date</span><input type="date" id="addGoalDeadline" /></label>
+              <button type="button" class="btn" onclick="addNewGoalToQueue()">Add</button>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===== FORECAST (Monte Carlo) ===== -->
+        <section class="view" data-view="forecast">
+          <article class="panel futures" id="futuresCard"></article>
+          <div class="odds-grid" id="goalOdds"></div>
+          <article class="panel">
+            <header class="panel-head">
+              <h2>Chance each goal is ready, by date</h2>
+              <div class="legend"><span><i class="k k-target"></i>Buy date</span></div>
+            </header>
+            <div class="chart-box mid"><canvas id="raceChart"></canvas></div>
+          </article>
+          <article class="panel">
+            <header class="panel-head">
+              <h2>Savings across 1,000 futures</h2>
+              <div class="legend">
+                <span><i class="k k-mid"></i>Most likely</span>
+                <span><i class="k k-band50"></i>Half of futures</span>
+                <span><i class="k k-band90"></i>9 in 10</span>
+                <span><i class="k k-path ok"></i>Sample: made it</span>
+                <span><i class="k k-path miss"></i>Sample: missed</span>
+                <span><i class="k k-target"></i>Goal target</span>
+              </div>
+            </header>
+            <div class="chart-box tall"><canvas id="fanChart"></canvas></div>
+          </article>
+        </section>
+
+        <!-- ===== SPENDING (EMA + z-score) ===== -->
+        <section class="view" data-view="spending">
+          <div class="kpis" id="spendKpis"></div>
+          <article class="panel">
+            <header class="panel-head">
+              <h2>Spent vs recommended</h2>
+              <div class="legend">
+                <span><i class="k k-ok"></i>Within</span>
+                <span><i class="k k-over"></i>Over</span>
+                <span><i class="k k-spike"></i>Unusual</span>
+                <span><i class="k k-today"></i>Today</span>
+                <span><i class="k k-limit"></i>Recommended</span>
+                <span><i class="k k-usual"></i>Usual range</span>
+              </div>
+            </header>
+            <div class="chart-box tall"><canvas id="spendChart"></canvas></div>
+          </article>
+          <article class="panel">
+            <header class="panel-head">
+              <h2>How unusual each day was</h2>
+              <div class="legend"><span><i class="k k-lolli"></i>z-score</span><span><i class="k k-line"></i>Unusual at 2</span></div>
+            </header>
+            <div class="chart-box short"><canvas id="zChart"></canvas></div>
+          </article>
+        </section>
+
+        <!-- ===== CALENDAR ===== -->
+        <section class="view" data-view="calendar">
+          <div class="grid-cal">
+            <article class="panel cal">
+              <header class="cal-head">
+                <button type="button" class="icon-btn" onclick="changeCalMonth(-1)" aria-label="Previous month"><svg><use href="#i-left"/></svg></button>
+                <h2 id="calMonthLabel"></h2>
+                <button type="button" class="icon-btn" onclick="changeCalMonth(1)" aria-label="Next month"><svg><use href="#i-right"/></svg></button>
+              </header>
+              <div class="cal-week"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+              <div class="cal-grid" id="calGrid"></div>
+            </article>
+            <div class="col">
+              <article class="panel" id="dayDetail"></article>
+              <article class="panel" id="monthSummary"></article>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== SETTINGS ===== -->
+        <section class="view" data-view="settings">
+          <article class="panel">
+            <header class="panel-head"><h2><span class="tile"><svg><use href="#i-wave"/></svg></span>When I overspend</h2></header>
+            <div class="mode-cards">
+              <button type="button" class="mode-card" data-mode="chill" onclick="switchActiveMode('chill')">
+                <svg><use href="#i-wave"/></svg><strong>Chill</strong><span>Goal dates move back</span>
+              </button>
+              <button type="button" class="mode-card" data-mode="discipline" onclick="switchActiveMode('discipline')">
+                <svg><use href="#i-lock"/></svg><strong>Discipline</strong><span>Dates stay · paid back over 7 days</span>
+              </button>
+            </div>
+          </article>
+          <article class="panel">
+            <header class="panel-head"><h2><span class="tile n"><svg><use href="#i-payday"/></svg></span>Money</h2></header>
+            <div class="setting-rows">
+              <div class="setting-row"><span>Cash on hand</span><strong id="setCash">—</strong><button type="button" class="btn ghost" onclick="fixCash()">Correct</button></div>
+              <div class="setting-row"><span>Monthly salary</span><strong id="setSalary">—</strong></div>
+              <div class="setting-row"><span>Save split</span><strong id="setSplit">—</strong></div>
+              <div class="setting-row danger"><span>Delete plan and history</span><button type="button" class="btn danger" onclick="resetPlan()">Start over</button></div>
+            </div>
+          </article>
+          <div id="demoSlotSettings"></div>
+        </section>
+      </main>
+
+      <!-- ===== SETUP (no plan) ===== -->
+      <main class="setup" id="setupCard" hidden>
+        <article class="panel setup-panel">
+          <header class="panel-head"><h2>New plan</h2></header>
+
+          <div class="setup-step">
+            <h3>When you overspend</h3>
+            <div class="mode-cards">
+              <button type="button" class="mode-card" id="optChill" onclick="selectSetupMode('chill')">
+                <svg><use href="#i-wave"/></svg><strong>Chill</strong><span>Goal dates move back</span>
+              </button>
+              <button type="button" class="mode-card" id="optDiscipline" onclick="selectSetupMode('discipline')">
+                <svg><use href="#i-lock"/></svg><strong>Discipline</strong><span>Dates stay · paid back over 7 days</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setup-step">
+            <h3>Money</h3>
+            <div class="form-grid">
+              <label class="field"><span>Cash on hand (฿)</span><input type="number" id="balance" min="0" step="0.01" placeholder="8000" /></label>
+              <label class="field"><span>Monthly salary after bills (฿)</span><input type="number" id="monthlyIncome" min="0" step="0.01" value="0" /></label>
+              <label class="field"><span>Save each day</span>
+                <div class="split-input">
+                  <input type="range" id="savePct" min="60" max="100" step="1" value="60" oninput="previewSplit()" />
+                  <div class="split-bar"><i id="splitSave"></i></div>
+                  <span class="split-read" id="splitPreviewHint">60% save · 40% spend</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="setup-step">
+            <div class="step-head"><h3>Goals</h3><button type="button" class="btn ghost" id="setupAddRowBtn" onclick="addSetupGoalRow()">Add goal</button></div>
+            <div id="setupGoalRows"></div>
+          </div>
+
+          <button type="button" class="btn big" onclick="saveSetup()">Start plan</button>
+        </article>
+        <div id="demoSlotSetup"></div>
+      </main>
+
+      <!-- DEMO DATA (moved into Settings or under setup by app.js) -->
+      <article class="panel" id="demoCard">
+        <header class="panel-head"><h2><span class="tile n"><svg><use href="#i-calendar"/></svg></span>Demo data</h2><button type="button" class="btn ghost" onclick="toggleCustomMockBox()">Paste data</button></header>
+        <div class="presets">
+          <button type="button" class="preset featured" onclick="loadMockPreset('full_month')"><strong>Full month</strong><span>45 days · 3 goals · salary · spikes</span></button>
+          <button type="button" class="preset" onclick="loadMockPreset('chill_3goals')"><strong>Chill, 3 goals</strong><span>Deadline delay</span></button>
+          <button type="button" class="preset" onclick="loadMockPreset('discipline_over')"><strong>Discipline overspend</strong><span>7-day payback</span></button>
+          <button type="button" class="preset" onclick="loadMockPreset('pre_payday')"><strong>Before payday</strong><span>Tight cash</span></button>
+          <button type="button" class="preset" onclick="loadMockPreset('spike_anomaly')"><strong>Spending spike</strong><span>z-score alert</span></button>
+          <button type="button" class="preset" onclick="loadMockPreset('speeding_up')"><strong>Speeding up</strong><span>3-day vs 14-day</span></button>
+          <button type="button" class="preset" onclick="loadMockPreset('monte_carlo_risky')"><strong>Risky plan</strong><span>Uneven history</span></button>
+          <button type="button" class="preset" onclick="loadMockPreset('streak_bonus')"><strong>No-spend streak</strong><span>+10% bonus</span></button>
+          <button type="button" class="preset" onclick="loadMockPreset('mid_payback')"><strong>Mid-payback</strong><span>Debt carry-over</span></button>
+          <button type="button" class="preset" onclick="loadMockPreset('lock_ease')"><strong>Lock ease</strong><span>Salary does the saving</span></button>
+        </div>
+        <div class="mock-box" id="customMockBox" hidden>
+          <textarea id="customMockInput" spellcheck="false" placeholder='{"mode":"chill","balance":1000,"monthlyIncome":25000,"savePct":60,"goals":[{"name":"AirPods Pro","price":6500,"deadline":"2027-01-15"}],"history":[]}'></textarea>
+          <div class="mock-actions">
+            <label class="btn ghost">Upload file<input type="file" accept=".json,.txt" hidden onchange="handleMockFileUpload(event)" /></label>
+            <button type="button" class="btn" onclick="importCustomMockText()">Import</button>
           </div>
         </div>
-        <div class="card">
-          <h3 class="card-title">Fix things</h3>
-          <div class="list-actions">
-            <button type="button" class="list-btn" onclick="fixCash()">Correct my cash<span>Gifts, refunds or a forgotten expense</span></button>
-            <button type="button" class="list-btn danger" onclick="resetPlan()">Start over<span>Deletes this plan and its history</span></button>
-          </div>
-        </div>
-      </section>
+      </article>
     </div>
+  </div>
 
-    <!-- SETUP CARD -->
-    <div class="card" id="setupCard">
-      <h3 style="margin:0 0 4px; font-size:18px;">1. Choose Your Saving Mode Before Calculating</h3>
-      <p style="margin:0; font-size:13px; color:var(--muted);">
-        Decide how DreamCatcher handles overspending before starting your plan.
-      </p>
-
-      <div class="mode-selector-grid">
-        <div class="mode-option selected-chill" id="optChill" onclick="selectSetupMode('chill')">
-          <div class="mode-option-title">
-            <span>Chill Mode</span>
-            <span class="mode-option-tag">Flexible Deadline</span>
-          </div>
-          <div class="mode-option-desc">
-            Keep your Save % / Spend % split steady. If you overspend, your target date pushes back automatically until you catch up.
-          </div>
-        </div>
-
-        <div class="mode-option" id="optDiscipline" onclick="selectSetupMode('discipline')">
-          <div class="mode-option-title">
-            <span>Discipline Mode</span>
-            <span class="mode-option-tag">Strict Deadline</span>
-          </div>
-          <div class="mode-option-desc">
-            Keep your target date locked. If you overspend, your Spend % automatically shrinks (all the way to 0% if needed) to hit the deadline—only delaying if even 100% Save is impossible.
-          </div>
-        </div>
-      </div>
-
-      <h3 style="margin:0 0 10px; font-size:16px;">2. Wallet & Daily Split</h3>
-      <div class="form-grid">
-        <div class="field">
-          <label>Current Cash On Hand (฿ ≥ 0)</label>
-          <input type="number" id="balance" min="0" placeholder="e.g. 8000" step="0.01" />
-          <div class="helper-hint">Leave out money set aside for bills due before payday (rent, internet…).</div>
-        </div>
-
-        <div class="field">
-          <label>Monthly Salary (End of Month) (฿ ≥ 0)</label>
-          <input type="number" id="monthlyIncome" min="0" placeholder="e.g. 25000 (0 if none)" value="0" step="0.01" />
-          <div class="helper-hint">Enter it <b>after</b> rent and fixed bills — what's left for you.</div>
-        </div>
-
-        <div class="field">
-          <label>Daily Save % (Min 60% • Remainder = Spend %)</label>
-          <input type="number" id="savePct" value="60" min="60" max="100" step="1" oninput="previewSplit()" />
-          <div class="helper-hint" id="splitPreviewHint">60% Save / 40% Spend each day</div>
-        </div>
-      </div>
-
-      <div class="setup-goals-wrapper">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <strong style="font-size:14px;">3. Priority Goal Queue (Up to 3 Items • Max 80 Chars • Today or Future Dates)</strong>
-          <button type="button" class="mini-btn" id="setupAddRowBtn" onclick="addSetupGoalRow()">+ Add Goal Slot</button>
-        </div>
-        <div style="font-size:12px; color:var(--muted); margin-top:3px;">
-          Priority #1 waits until its deadline day to buy. Priority #2/#3 unlock early if 100% funded and safe for #1's deadline.
-        </div>
-        <div id="setupGoalRows"></div>
-      </div>
-
-      <button type="button" class="btn" style="width:100%; margin-top:16px; padding:13px; font-size:15px;" onclick="saveSetup()">
-        Calculate Plan & Start Priority Queue
-      </button>
-    </div>
-
-    <!-- DEMO DATA (More tab; also shown under setup when there is no plan) -->
-    <div class="card" id="demoCard">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div>
-          <h3 class="card-title">Demo data</h3>
-          <p style="margin:3px 0 0; font-size:12.5px; color:var(--muted);">
-            Load a ready-made scenario (with calendar history & 3 priority goals) or paste custom JSON/text mock data.
-          </p>
-        </div>
-        <button type="button" class="mini-btn" onclick="toggleCustomMockBox()">Paste Custom JSON / Text</button>
-      </div>
-
-      <div class="mock-preset-grid">
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('chill_3goals')">
-          <strong>1. Chill 3-Goal Queue</strong>
-          <span>฿8,500 cash + ฿25k/mo salary, 60% save, 3 goals, 4 days of history.</span>
-          <span class="mock-tests">Tests: priority queue #1→#2→#3, Chill deadline delay, calendar.</span>
-          <span class="mock-try">Try: log ฿300, then Next Day and watch every unfunded deadline move back.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('discipline_over')">
-          <strong>2. Discipline Overspend</strong>
-          <span>65% save, already ฿380 spent today (well over the cap). The deadline really needs ~88% save, so the forecast starts near 0%.</span>
-          <span class="mock-tests">Tests: Discipline mode + amortized payback (7 days, allowance never below 50%).</span>
-          <span class="mock-try">Try: Next Day. Discipline spreads the overspend over 7 days AND raises the split to keep the deadline; the forecast jumps up.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('pre_payday')">
-          <strong>3. Pre-Payday Survival</strong>
-          <span>Only ฿1,000 cash until the month-end ฿25k salary.</span>
-          <span class="mock-tests">Tests: two-phase pool (cash ÷ days to payday), payday deposit, ฿0-spend recovery.</span>
-          <span class="mock-try">Try: overspend once to see the pre-payday deficit state.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('spike_anomaly')">
-          <strong>4. Spending Spike</strong>
-          <span>14 calm days around ฿150, then ฿600 spent today.</span>
-          <span class="mock-tests">Tests: EMA baseline + z-score anomaly → "Spike today".</span>
-          <span class="mock-try">Try: compare with preset 5, which is a slow ramp-up instead of one spike.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('speeding_up')">
-          <strong>5. Speeding Up</strong>
-          <span>11 days at ฿150, then 3 days at ฿400. Nothing spent yet today.</span>
-          <span class="mock-tests">Tests: EMA velocity (fast 3-day EMA ÷ slow 14-day EMA ≥ 1.5×).</span>
-          <span class="mock-try">Try: Next Day with no spending and watch the speed fall back.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('monte_carlo_risky')">
-          <strong>6. Monte Carlo: Risky Plan</strong>
-          <span>The plan says "On Track", but history shows spending is uneven (often 50% over).</span>
-          <span class="mock-tests">Tests: Monte Carlo (1,000 timelines) gives about a 56% chance, not 100%.</span>
-          <span class="mock-try">Try: Next Day a few times with no spending and watch the chance climb.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('streak_bonus')">
-          <strong>7. No-Spend Streak + Weekdays</strong>
-          <span>7 days within budget; yesterday was a no-spend day.</span>
-          <span class="mock-tests">Tests: streak counter, +10% no-spend bonus, Mon–Thu vs Fri–Sun allowance.</span>
-          <span class="mock-try">Try: Next Day a few times; Fri–Sun allowance is ~1.5× Mon–Thu.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('mid_payback')">
-          <strong>8. Mid-Payback (Discipline)</strong>
-          <span>Imported with ฿600 overspend debt and 4 payback days left.</span>
-          <span class="mock-tests">Tests: amortization floor (allowance capped at 50% cut) and debt carry-over.</span>
-          <span class="mock-try">Try: spend under the cap; underspending repays the debt faster.</span>
-        </button>
-
-        <button type="button" class="mock-preset-btn" onclick="loadMockPreset('lock_ease')">
-          <strong>9. Pre-Payday Lock Ease</strong>
-          <span>Only ฿1,900 left until a ฿10k month-end salary, 70% save, ฿12,000 goal in 60 days.</span>
-          <span class="mock-tests">Tests: before the first payday only the saving the deadline needs is locked (here 0%); the salaries do the saving.</span>
-          <span class="mock-try">Try: compare the Spend / Day with preset 3, then Next Day until payday and watch the 70% lock return. (Least visible on the last day of a month.)</span>
-        </button>
-      </div>
-
-      <div class="mock-box" id="customMockBox" style="display:none; margin-bottom:0;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-          <strong style="font-size:12.5px;">Custom Mock Data (JSON or Pipe Format • Future/Today Dates Only)</strong>
-          <label class="mini-btn" style="cursor:pointer;">
-            Upload .json / .txt
-            <input type="file" accept=".json,.txt" style="display:none;" onchange="handleMockFileUpload(event)" />
-          </label>
-        </div>
-        <textarea class="mock-textarea" id="customMockInput" placeholder='{"mode":"chill","balance":1000,"monthlyIncome":25000,"savePct":60,"currentDate":"2026-12-12","spentToday":0,"daysPassed":0,"goals":[{"name":"AirPods Pro","price":6500,"deadline":"2027-01-15","saved":0,"delayedDays":0}],"history":[]}'></textarea>
-        <button type="button" class="btn" style="margin-top:8px; width:100%;" onclick="importCustomMockText()">
-          Import Custom Mock Data
-        </button>
-      </div>
-    </div>
-
-  </main>
-
-  <nav class="tabbar" id="tabbar" style="display:none;">
-      <button type="button" class="tab" data-tab="today" onclick="go('today')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Today</span></button>
-      <button type="button" class="tab" data-tab="goals" onclick="go('goals')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span>Goals</span></button>
-      <button type="button" class="tab" data-tab="insights" onclick="go('insights')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Insights</span></button>
-      <button type="button" class="tab" data-tab="history" onclick="go('history')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>History</span></button>
-      <button type="button" class="tab" data-tab="more" onclick="go('more')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button>
-  </nav>
-
-  <!-- DAY END SUMMARY & CONFIRMATION MODAL -->
-  <div class="modal-backdrop" id="confirmModal" onclick="if(event.target === this) closeConfirmModal()">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 class="modal-title">End-of-Day Summary</h3>
-        <span class="modal-day-tag" id="modalDayTag">Day 1 Summary</span>
-      </div>
-      <p class="modal-sub">Review today's numbers before locking savings and advancing to tomorrow.</p>
-
-      <div class="summary-list" id="modalSummaryList"></div>
+  <!-- END OF DAY -->
+  <div class="modal-backdrop" id="confirmModal" onclick="if (event.target === this) closeConfirmModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <header class="modal-head"><h2 id="modalTitle">End day</h2><span id="modalDayTag"></span></header>
+      <div class="flow" id="modalSummaryList"></div>
       <div class="modal-notice" id="modalNotice"></div>
-
       <div class="modal-actions">
-        <button type="button" class="btn btn-cancel" onclick="closeConfirmModal()">Cancel</button>
-        <button type="button" class="btn" id="confirmAdvanceBtn" onclick="confirmAndAdvance()">Confirm & Next Day →</button>
+        <button type="button" class="btn ghost" onclick="closeConfirmModal()">Cancel</button>
+        <button type="button" class="btn" id="confirmAdvanceBtn" onclick="confirmAndAdvance()">Next day</button>
       </div>
     </div>
   </div>
 
+  <script src="/vendor/chart.umd.min.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

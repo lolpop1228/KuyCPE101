@@ -1,5 +1,54 @@
 # Changelog
 
+## UI-revamp, P3R palette
+
+- New primary colours: #303030 sidebar and text, a #1269CC blue big-number card and buttons, a softened cyan (#5CCDDA) for the active tab, today and "within", and #6D9AC7 steel blue for ordinary spending bars. The canvas is now a cool light grey-blue.
+- The big-number card is blue while you are within the allowance and turns #303030 once you are over, so the coral "Over by" figure stays readable.
+- Goal colours sky and mint were swapped for leaf green and cocoa so goals don't look like the app's own blue and cyan. Saved looks using the old colours move over automatically.
+- The app icon is now a moyai (stone head) on the blue tile, with cyan glints in the eyes.
+
+## UI-revamp, round 2
+
+New look based on inspiration2: a dark rounded sidebar, a warm off-white canvas, white cards and one lime accent. Coral means over; red only marks an unusual spike. The orange/yellow palette requirement is lifted.
+
+### Changed
+- **Hero:** a dark card. Over the allowance it reads **"Over by ฿278"** in coral. It never shows a negative amount.
+- **Goals have a look:** each goal gets a colour and an emoji, picked from its name (🎧 headphones, ✈️ trips…) and editable with the brush button on its card. The look is stored in the browser (`localStorage`) under the goal's name, so `server.c` is unchanged. Each goal's colour follows it everywhere: hero, money bar, timeline, calendar, forecast.
+- **Goals tab:** product cards (big picture tile, saved/price bar, buy date, on-time chance as 10 ticks) with priority, bought and remove controls.
+- **Today:** a strip of goal cards under the hero. The saving part of the money bar shows which goal tonight's saving goes to.
+- **Forecast, four visuals:**
+  - 1,000 dots, one per simulated future, lime when every goal is on time.
+  - Per-goal cards of 100 dots, on time and late.
+  - A chart of the chance each goal is ready by each date, with buy-date targets.
+  - The savings fan over goal-coloured zones, with 24 sample futures coloured made / missed.
+- **Spending:** thin rounded bars (dark = within, coral = over, red = unusual, lime = today) against a violet recommended line, and a lollipop z-score chart with the unusual zone shaded.
+- **Font:** Figtree (OFL), self-hosted at `vendor/figtree-latin.woff2`. It replaces Inter, and the `server.c` whitelist is updated.
+
+## UI-revamp
+
+Desktop-first redesign. The phone layout is retired. Same palette: white, `#FA4616` orange, `#FFC72C` yellow, plus a support green for "within budget / on time".
+
+### Changed
+- **One visual rule throughout:** a filled bar for what was spent, a tick for what was recommended, and orange stripes for anything over. It replaces the pill tags, the "Why?" alert banner and the plain stat boxes.
+- **Sidebar tabs** renamed to say what each holds: Today, Goals, Forecast, Spending, Calendar, Settings. The Chill/Discipline switch sits in the top bar.
+- **Hero:** the big "left today" number, with an allowance meter, a payday countdown, the last 7 days as dots, and the on-time chance.
+- **Today:** a bar showing where today's money goes. Spent fills up to the allowance tick, and anything past it turns to stripes and eats into saving. Below it, an "If today ends now" timeline: each goal has a buy-date tick and a dot at its likely-saved date (orange when it lands past the tick), a +Nd shift in Chill, a 7-day payback in Discipline, or a Now-vs-Need save meter with a one-tap fix.
+- **Calendar:** each day shows spent, a meter against its allowance, % used and an unusual-day dot. Clicking a day shows that day's meter with "Under/Over ฿X" written on it, and a vs-usual scale with the unusual tick at 2. The month summary shows a spent-vs-allowed bar and one column per day against a dashed 100% line, with the biggest day outlined.
+- **Forecast and Spending headers:** labelled scales with reference ticks (futures that make it vs half, usual spending vs allowance, usual day vs recommended, today's z on a −2…4 scale). They replace the rows of same-size KPI cards.
+- **Charts** now use Chart.js 4.6.3, vendored at `vendor/chart.umd.min.js`.
+  - Forecast: a fan chart of total savings across the 1,000 timelines (5–95% and 25–75% bands, goal-price lines, buy dates). Below it, a dot plot of when each goal is ready, where each dot is 50 futures.
+  - Spending: spent vs recommended, with the z-score "usual range" band, plus a per-day z-score chart with the unusual line at 2.
+- **Inter** is now self-hosted (`vendor/inter-latin.woff2`), so the app works offline.
+- Grey helper sentences are removed and the copy is shortened.
+
+### Server (`server.c`)
+- The Monte Carlo now records total saved per day in each timeline. It writes `mc_path_days`, `mc_band_p5/p25/p50/p75/p95` and `mc_sample_paths`. The forecast numbers are unchanged.
+- It writes each history day's z-score and baseline (`z_series`, `base_series`, `sd_series`, `sd_today`) for the spending chart.
+- Page files are now sent byte for byte (`send_static_file`), so the binary font isn't cut short. The whitelist adds the two `vendor/` files.
+
+### Demo data
+- New **Full month** preset: 45 days of weekday-weighted history with two spikes and two no-spend days, a salary and 3 goals. It fills every chart.
+
 ## huge-revamp (DreamCatcher)
 
 Starts from `5c9e1ea` ("Harden server: localhost-only, request checks, crash-safe saves, clear errors"). Full details of every feature are in `FEATURES_AND_DESIGN.md`.

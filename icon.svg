@@ -1,10 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#FA4616"/>
-  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="256" cy="216" r="128" stroke-width="22"/>
-    <path d="M256 88 L256 344 M145 152 L367 280 M145 280 L367 152" stroke-width="10" opacity=".75"/>
-    <circle cx="256" cy="216" r="56" stroke-width="12"/>
-    <path d="M196 344 L186 430 M256 344 L256 446 M316 344 L326 430" stroke-width="14"/>
-  </g>
-  <circle cx="256" cy="216" r="20" fill="#FFC72C"/>
+  <!-- Moyai: a stone head on the app's blue tile. -->
+  <rect width="512" height="512" rx="112" fill="#1269CC"/>
+  <!-- ear -->
+  <path d="M372 196 Q404 192 406 228 L404 318 Q400 344 372 340 Z" fill="#A9B4C2"/>
+  <!-- head: flat crown, heavy jaw, a slight lean like the emoji -->
+  <path d="M146 92 Q150 74 172 74 L350 74 Q374 74 376 98 L384 392 Q386 438 344 442 L196 448 Q150 450 146 404 L134 300 Q128 250 140 200 Z" fill="#DCE2EA"/>
+  <!-- shaded right plane -->
+  <path d="M330 74 L350 74 Q374 74 376 98 L384 392 Q386 438 344 442 L332 442 Q356 420 352 380 Z" fill="#B8C2CF"/>
+  <!-- brow ridge -->
+  <path d="M146 176 Q200 160 250 176 Q300 160 360 170 L358 196 Q300 186 256 204 Q206 186 146 200 Z" fill="#B8C2CF"/>
+  <!-- deep-set eyes -->
+  <path d="M158 204 Q190 196 222 202 Q214 232 186 234 Q162 230 158 204 Z" fill="#303030"/>
+  <path d="M292 200 Q326 196 352 202 Q348 230 322 232 Q298 230 292 200 Z" fill="#303030"/>
+  <!-- long nose -->
+  <path d="M240 196 L270 196 Q276 260 300 318 Q306 336 288 340 L222 340 Q204 336 212 318 Q234 262 240 196 Z" fill="#B8C2CF"/>
+  <path d="M226 330 Q240 322 250 334 M262 334 Q274 322 288 330" fill="none" stroke="#303030" stroke-width="8" stroke-linecap="round"/>
+  <!-- pressed lips -->
+  <path d="M196 372 Q258 364 326 370" fill="none" stroke="#303030" stroke-width="12" stroke-linecap="round"/>
+  <path d="M206 396 Q258 390 314 394" fill="none" stroke="#8E9AAA" stroke-width="9" stroke-linecap="round"/>
+  <!-- a cyan glint: the app's highlight -->
+  <circle cx="186" cy="216" r="6" fill="#5CCDDA"/>
+  <circle cx="322" cy="214" r="6" fill="#5CCDDA"/>
 </svg>

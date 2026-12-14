@@ -46,6 +46,10 @@
 #define MC_MIN_HISTORY 3
 #define MC_DEFAULT_RATIO_MEAN 1.0
 #define MC_DEFAULT_RATIO_SD 0.30
+#define MC_PATH_POINTS 61         /* fan chart resolution (points per timeline) */
+#define MC_SAMPLE_PATHS 24        /* whole timelines drawn behind the fan */
+#define MAX_SIM_TRACK_DAYS 2000   /* longer than the 5-year deadline cap */
+#define SERIES_DAYS 60            /* history days in the z-score chart */
 
 /* ---- EMA + z-score anomaly detection */
 #define EMA_FAST_DAYS 3
@@ -429,6 +433,42 @@ char *read_file(const char *filename) {
     return data;
 }
 
+/* Sends a whitelisted page file byte for byte, so binary files (the font)
+ * survive: the strlen()-based send_response() would cut them at the first 0 byte. */
+void send_static_file(SOCKET client_socket, const char *filename, const char *content_type) {
+    FILE *f = fopen(filename, "rb");
+    if (!f) {
+        send_response_status(client_socket, "404 Not Found", "text/plain", "NOT_FOUND");
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    long len = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (len < 0) len = 0;
+    char header[512];
+    int is_text = strncmp(content_type, "text/", 5) == 0 || strstr(content_type, "javascript") ||
+                  strstr(content_type, "json") || strstr(content_type, "svg");
+    snprintf(header, sizeof(header),
+             "HTTP/1.1 200 OK\r\n"
+             "Content-Type: %s%s\r\n"
+             "Content-Length: %ld\r\n"
+             "Cache-Control: no-store\r\n"
+             "Connection: close\r\n\r\n",
+             content_type, is_text ? "; charset=UTF-8" : "", len);
+    send(client_socket, header, (int)strlen(header), 0);
+    char chunk[16384];
+    size_t got;
+    while ((got = fread(chunk, 1, sizeof(chunk), f)) > 0) {
+        size_t off = 0;
+        while (off < got) {
+            int sent = send(client_socket, chunk + off, (int)(got - off), 0);
+            if (sent <= 0) { fclose(f); return; }
+            off += (size_t)sent;
+        }
+    }
+    fclose(f);
+}
+
 /* Copies the value of header `name` (case-insensitive) into out.
  * Returns 1 if found. Only looks inside the header block. */
 int get_header(const char *req, const char *name, char *out, size_t out_size) {
@@ -626,6 +666,12 @@ double gauss_rand(void) {
  * day (counted from start) it became fully saved, or -1 if not by the last
  * deadline (only complete when on_time is also given: without it the run
  * stops at the first missed deadline). */
+/* Monte Carlo fan chart: when set, simulate_plan() writes the total saved
+ * (all goals) at the end of each simulated day into g_sim_track[cur - start],
+ * for up to g_sim_track_len days. Only write_insights() turns it on. */
+static double *g_sim_track = NULL;
+static long g_sim_track_len = 0;
+
 int simulate_plan(const PlanState *st, long start, double bal, const double *start_saved,
                   const long *deadlines, double save_pct, double debt, int debt_days,
                   long ease_end, double ease_pct, const SpendNoise *noise, int *on_time,
@@ -689,6 +735,11 @@ int simulate_plan(const PlanState *st, long start, double bal, const double *sta
         }
         bal -= spend + (to_lock - rem_save);
         if (bal < 0.0 && bal > -0.005) bal = 0.0;
+        if (g_sim_track && cur - start < g_sim_track_len) {
+            double total = 0.0;
+            for (int i = 0; i < n; i++) total += saved[i];
+            g_sim_track[cur - start] = total;
+        }
 
         long next = cur + 1;
         if (st->monthly_income > 0.0 && next < max_dl && is_month_end_days(next)) {
@@ -1181,6 +1232,11 @@ void format_whatif(const PlanState *st, const StreakInfo *streaks, double price,
  * Insights: Monte Carlo forecast + EMA / z-score anomaly + streaks
  * =================================================================== */
 
+static int compare_floats(const void *a, const void *b) {
+    float x = *(const float *)a, y = *(const float *)b;
+    return (x > y) - (x < y);
+}
+
 static int compare_ints(const void *a, const void *b) {
     int x = *(const int *)a, y = *(const int *)b;
     return (x > y) - (x < y);
@@ -1193,17 +1249,23 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
     double a_slow = 2.0 / (EMA_SLOW_DAYS + 1.0);
     double ema_fast = 0.0, ema_slow = 0.0, ew_var = 0.0;
     double z_last = 0.0;
+    /* For the spending chart: each history day's z-score and the "usual"
+     * baseline it was measured against (the EW mean and sd from the days before). */
+    static double z_hist[MAX_HISTORY], base_hist[MAX_HISTORY], sd_hist[MAX_HISTORY];
     for (int i = 0; i < n; i++) {
         double x = rows[i].spent;
         if (i == 0) {
             ema_fast = ema_slow = x;
+            z_hist[i] = 0.0; base_hist[i] = x; sd_hist[i] = 0.0;
             continue;
         }
-        if (i == n - 1 && i >= ANOMALY_MIN_DAYS) {
-            double sd_prev = sqrt(ew_var);
-            double floor_sd = fmax(0.15 * ema_slow, 5.0);
-            z_last = (x - ema_slow) / fmax(sd_prev, floor_sd);
+        {
+            double sd_prev = fmax(sqrt(ew_var), fmax(0.15 * ema_slow, 5.0));
+            z_hist[i] = (x - ema_slow) / sd_prev;
+            base_hist[i] = ema_slow;
+            sd_hist[i] = sd_prev;
         }
+        if (i == n - 1 && i >= ANOMALY_MIN_DAYS) z_last = z_hist[i];
         double diff = x - ema_slow;
         ema_slow += a_slow * diff;
         ew_var = (1.0 - a_slow) * (ew_var + a_slow * diff * diff);
@@ -1246,24 +1308,52 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
     int success_all = 0;
     int success_goal[MAX_GOALS] = {0};
     static int funded_runs[MAX_GOALS][MC_ITERATIONS];  /* day each goal got fully saved, per timeline */
+    /* Fan chart: total saved per timeline at MC_PATH_POINTS evenly spaced days. */
+    static float mc_paths[MC_ITERATIONS][MC_PATH_POINTS];
+    static double day_track[MAX_SIM_TRACK_DAYS];
+    int path_points = 0;
+    long path_step = 1;
+    long path_horizon = 0;
+    double start_total = 0.0;
+    for (int i = 0; i < st->goal_count; i++) start_total += st->goals[i].saved;
     if (st->goal_count > 0) {
         double saved[MAX_GOALS];
         long dls[MAX_GOALS];
         collect_goal_arrays(st, saved, dls);
         long today = date_to_days(st->current_date);
+        long horizon = latest_deadline_days(st, today) - today;   /* simulated days */
+        if (horizon > MAX_SIM_TRACK_DAYS) horizon = MAX_SIM_TRACK_DAYS;
+        path_horizon = horizon;
+        if (horizon > 0) {
+            path_step = (horizon + MC_PATH_POINTS - 2) / (MC_PATH_POINTS - 1);
+            if (path_step < 1) path_step = 1;
+            path_points = (int)(horizon / path_step) + 1;   /* point 0 = today, before any day closes */
+            if (horizon % path_step) path_points++;          /* always end on the last day */
+            if (path_points > MC_PATH_POINTS) path_points = MC_PATH_POINTS;
+        }
         srand(MC_SEED); /* fixed seed: same plan gives the same forecast on every refresh */
         for (int it = 0; it < MC_ITERATIONS; it++) {
             int on_time[MAX_GOALS];
             int funded_on[MAX_GOALS];
+            g_sim_track = day_track;
+            g_sim_track_len = horizon;
+            for (long d = 0; d < horizon; d++) day_track[d] = start_total;
             if (simulate_plan(st, today, st->balance, saved, dls, st->save_pct,
                               st->amort_debt, st->amort_days_left,
                               ease_window_end(st, latest_deadline_days(st, today)), m->today_save_pct,
                               &noise, on_time, funded_on)) {
                 success_all++;
             }
+            g_sim_track = NULL;
+            g_sim_track_len = 0;
             for (int i = 0; i < st->goal_count; i++) {
                 success_goal[i] += on_time[i];
                 funded_runs[i][it] = funded_on[i];
+            }
+            for (int k = 0; k < path_points; k++) {
+                long d = (long)k * path_step;              /* days closed so far */
+                if (d > horizon || k == path_points - 1) d = horizon;
+                mc_paths[it][k] = (float)(d == 0 ? start_total : day_track[d - 1]);
             }
         }
     }
@@ -1295,6 +1385,34 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
         }
         fprintf(f, "\n");
     }
+    /* Fan chart: day offset of each point, then the 5/25/50/75/95th percentile
+     * of total saved across the 1,000 timelines, then a few whole timelines. */
+    if (path_points > 0) {
+        static float column[MC_ITERATIONS];
+        fprintf(f, "mc_path_days=");
+        for (int k = 0; k < path_points; k++)
+            fprintf(f, "%s%ld", k ? "," : "", (k == path_points - 1) ? path_horizon : (long)k * path_step);
+        fprintf(f, "\n");
+        static const int pcts[5] = {5, 25, 50, 75, 95};
+        for (int b = 0; b < 5; b++) {
+            fprintf(f, "mc_band_p%d=", pcts[b]);
+            for (int k = 0; k < path_points; k++) {
+                for (int it = 0; it < MC_ITERATIONS; it++) column[it] = mc_paths[it][k];
+                qsort(column, MC_ITERATIONS, sizeof(float), compare_floats);
+                int idx = pcts[b] * MC_ITERATIONS / 100;
+                if (idx >= MC_ITERATIONS) idx = MC_ITERATIONS - 1;
+                fprintf(f, "%s%.0f", k ? "," : "", column[idx]);
+            }
+            fprintf(f, "\n");
+        }
+        fprintf(f, "mc_sample_paths=");
+        for (int s_i = 0; s_i < MC_SAMPLE_PATHS; s_i++) {
+            int it = s_i * (MC_ITERATIONS / MC_SAMPLE_PATHS);
+            for (int k = 0; k < path_points; k++)
+                fprintf(f, "%s%.0f", k ? "," : (s_i ? ";" : ""), mc_paths[it][k]);
+        }
+        fprintf(f, "\n");
+    }
     fprintf(f, "mc_ratio_mean=%.3f\n", noise.ratio_mean);
     fprintf(f, "mc_ratio_sd=%.3f\n", noise.ratio_sd);
     fprintf(f, "mc_assumed=%d\n", used_rows < MC_MIN_HISTORY ? 1 : 0);
@@ -1306,6 +1424,16 @@ void write_insights(const PlanState *st, const DailyMetrics *m, const StreakInfo
     fprintf(f, "z_today=%.2f\n", z_today);
     fprintf(f, "z_last=%.2f\n", z_last);
     fprintf(f, "anomaly=%s\n", anomaly);
+    {   /* last SERIES_DAYS history days, oldest first, matching /history */
+        int from = (n > SERIES_DAYS) ? n - SERIES_DAYS : 0;
+        fprintf(f, "z_series=");
+        for (int i = from; i < n; i++) fprintf(f, "%s%s:%.2f", i > from ? "," : "", rows[i].date, i < 1 ? 0.0 : z_hist[i]);
+        fprintf(f, "\nbase_series=");
+        for (int i = from; i < n; i++) fprintf(f, "%s%.2f", i > from ? "," : "", base_hist[i]);
+        fprintf(f, "\nsd_series=");
+        for (int i = from; i < n; i++) fprintf(f, "%s%.2f", i > from ? "," : "", sd_hist[i]);
+        fprintf(f, "\nsd_today=%.2f\n", sd_used);
+    }
     fprintf(f, "streak=%d\n", s->streak);
     fprintf(f, "best_streak=%d\n", s->best_streak);
     fprintf(f, "no_spend_days=%d\n", s->no_spend_days);
@@ -1427,6 +1555,8 @@ static const StaticFile STATIC_FILES[] = {
     { "/app.js",               "app.js",               "application/javascript" },
     { "/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json" },
     { "/icon.svg",             "icon.svg",             "image/svg+xml" },
+    { "/vendor/chart.umd.min.js", "vendor/chart.umd.min.js", "application/javascript" },  /* Chart.js 4.6.3, MIT */
+    { "/vendor/figtree-latin.woff2", "vendor/figtree-latin.woff2", "font/woff2" },       /* Figtree, OFL */
 };
 
 /* The whitelisted file for a request line's path, or NULL. */
@@ -1495,9 +1625,7 @@ int main(void) {
          * so no other file in the folder is reachable. */
         else if (strncmp(buffer, "GET /", 5) == 0 && static_file_for(buffer + 4)) {
             const StaticFile *sf = static_file_for(buffer + 4);
-            char *data = read_file(sf->file);
-            send_response(client_socket, sf->type, data);
-            free(data);
+            send_static_file(client_socket, sf->file, sf->type);
         }
         else if (strncmp(buffer, "GET /plan ", 10) == 0) {
             char *plan = read_file("plan.txt");
