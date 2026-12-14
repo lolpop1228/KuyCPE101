@@ -1,5 +1,9 @@
 # Changelog
 
+## Fix: Discipline gave a bigger pre-payday allowance than Chill
+
+Before the first payday the server eases the save split to the smallest one that still keeps every deadline if you overspend by 20% every day. In Discipline that stress test also ran the 7-day payback, which cancelled the 20% overspend it was meant to absorb, so the stricter mode got the bigger allowance (฿309 vs ฿177 on the same plan). The stress test now always runs as Chill, and both modes get the same allowance until an overspend starts a payback.
+
 ## UI-revamp, P3R palette
 
 - New primary colours: #303030 sidebar and text, a #1269CC blue big-number card and buttons, a softened cyan (#5CCDDA) for the active tab, today and "within", and #6D9AC7 steel blue for ordinary spending bars. The canvas is now a cool light grey-blue.

@@ -773,7 +773,10 @@ int can_fund_goals_on_schedule(const PlanState *st, long start, double bal,
  * Returns save_pct when there is no window, during a Discipline recovery
  * (payback running or split raised), or when nothing can be eased.
  * Requirement and delay searches ignore the ease, so easing only ever
- * spends slack the plan provably has. */
+ * spends slack the plan provably has.
+ * The stress test always runs as Chill: in Discipline the simulated payback
+ * would cancel the 20% overspend it is meant to absorb, and the stricter
+ * mode would get the bigger pre-payday allowance. */
 double find_eased_save_pct(const PlanState *st, long today, long ease_end) {
     if (today >= ease_end || st->goal_count == 0) return st->save_pct;
     if (st->amort_debt > 0.005 || st->save_pct > st->base_save_pct + 0.05) return st->save_pct;
@@ -787,8 +790,10 @@ double find_eased_save_pct(const PlanState *st, long today, long ease_end) {
         saved[i] = st->goals[i].saved;
         dls[i] = date_to_days(st->goals[i].deadline);
     }
+    PlanState as_chill = *st;
+    snprintf(as_chill.mode, sizeof(as_chill.mode), "chill");
     for (int pct = 0; pct < (int)st->save_pct; pct++) {
-        if (simulate_plan(st, today, st->balance, saved, dls, st->save_pct,
+        if (simulate_plan(&as_chill, today, st->balance, saved, dls, st->save_pct,
                           st->amort_debt, st->amort_days_left, ease_end, (double)pct, &stress, NULL, NULL))
             return (double)pct;
     }
